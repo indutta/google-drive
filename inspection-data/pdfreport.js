@@ -63,7 +63,7 @@
     tr.stages.forEach((x) => {
       const done = x.items.filter((i) => i.owner); if (!done.length) return;
       const ap = (x.approval && x.approval.steps) || {};
-      rows.push([{ content: t(`Stage ${x.stage.no} - ${x.stage.name}    Inspector: ${ap.inspector ? ap.inspector.by + ', ' + fd(ap.inspector.ts) : '-'}   QC Manager: ${ap.qc ? ap.qc.by + ', ' + fd(ap.qc.ts) : '-'}   Factory Head: ${ap.head ? ap.head.by + ', ' + fd(ap.head.ts) : '-'}`), colSpan: 6, styles: { fillColor: SOFT, fontStyle: 'bold', fontSize: 8 } }]);
+      rows.push([{ content: t(`Stage ${x.stage.no} - ${x.stage.name}    Inspector: ${ap.inspector ? ap.inspector.by + ', ' + fd(ap.inspector.ts) : '-'}   QC Manager: ${ap.qc ? ap.qc.by + ', ' + fd(ap.qc.ts) : '-'}   Factory Incharge: ${ap.head ? ap.head.by + ', ' + fd(ap.head.ts) : '-'}`), colSpan: 6, styles: { fillColor: SOFT, fontStyle: 'bold', fontSize: 8 } }]);
       x.items.forEach((i) => {
         const a = i.owner ? QI.last(i.scope, i.owner, i.check.id) : null, ch = QI.eff(i.check.id);
         rows.push([ch.id, t(ch.param + '\n' + QI.steps[ch.step].name), t(crit(ch)), t(a ? (a.summary || '') + (a.detail ? '\n' + a.detail : '') : ''), a ? (a.result === 'ok' ? 'OK' : 'NOT OK') : i.required ? 'Pending' : '-', t(a ? a.by + '\n' + fdt(a.ts) : '')]);
@@ -83,7 +83,7 @@
     lines.forEach((l) => { const w = doc.splitTextToSize(t(l), 182); if (y > 270) { doc.addPage(); y = 20; } doc.text(w, 14, y); y += w.length * 4.5; });
     const last = tr.stages.slice().reverse().find((x) => x.approval && x.approval.steps && Object.keys(x.approval.steps).length);
     const ap = last ? last.approval.steps : {};
-    sign(doc, y + 2, [['Inspector', ap.inspector && ap.inspector.by, ap.inspector && fd(ap.inspector.ts)], ['QC Manager', ap.qc && ap.qc.by, ap.qc && fd(ap.qc.ts)], ['Factory Head', ap.head && ap.head.by, ap.head && fd(ap.head.ts)]]);
+    sign(doc, y + 2, [['Inspector', ap.inspector && ap.inspector.by, ap.inspector && fd(ap.inspector.ts)], ['QC Manager', ap.qc && ap.qc.by, ap.qc && fd(ap.qc.ts)], ['Factory Incharge', ap.head && ap.head.by, ap.head && fd(ap.head.ts)]]);
     footers(doc, `Inspection report ${c.id} - ${j.customer || ''} - generated ${fdt(Date.now())}`);
     return doc.output('blob');
   }

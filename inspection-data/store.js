@@ -54,10 +54,15 @@
     { id: 'lab', name: 'Mechanical test lab', stages: [6], about: 'Tensile and impact tests' },
     { id: 'qa', name: 'Quality assurance & final inspection', stages: [1, 2, 3, 4, 5, 6, 7], all: true, about: 'Finished casting, release, rejection, NCR closure, everything else' },
     { id: 'qcm', name: 'QC Manager', stages: [1, 2, 3, 4, 5, 6, 7], all: true, approver: 'qc', about: 'Second approval on every stage, plus release / reject / NCR closure' },
-    { id: 'head', name: 'Factory Head', stages: [], approver: 'head', extra: ['release', 'reject'], about: 'Final approval on every stage' },
+    { id: 'head', name: 'Factory Incharge', stages: [], approver: 'head', extra: ['release', 'reject'], about: 'Final approval on every stage' },
     { id: 'mgmt', name: 'Management (view only)', stages: [], about: 'Dashboards and reports' },
   ];
 
+  /* named positions with editable names (Settings -> People & roles) */
+  QI.ROSTER_ROLES = [['qcm', 'QC Manager'], ['head', 'Factory Incharge'], ['qi1', 'QC Inspector 1'], ['qi2', 'QC Inspector 2'], ['qi3', 'QC Inspector 3'], ['qi4', 'QC Inspector 4'], ['qi5', 'QC Inspector 5']];
+  QI.rosterName = (k) => ((S.settings.roster || {})[k] || '').trim();
+  QI.rosterInspectors = () => ['qi1', 'qi2', 'qi3', 'qi4', 'qi5'].map(QI.rosterName).filter(Boolean);
+  QI.setRoster = (k, name) => { if (!QI.can('admin')) return { error: 'Only Quality can change names.' }; (S.settings.roster || (S.settings.roster = {}))[k] = String(name || '').trim(); QI.save(); return { ok: true }; };
   QI.me = { uid: null, name: '', dept: null, canWrite: true };
   QI.people = {};
   QI.dept = () => QI.DEPTS.find((d) => d.id === QI.me.dept) || null;
@@ -89,7 +94,7 @@
   QI.ready = true; QI.onChange = () => {}; QI.onError = () => {};
   const enc = (x) => String(x).replace(/[^A-Za-z0-9_\-.~:@+]/g, (c) => '_' + c.charCodeAt(0).toString(16) + '_');
   const COLS = { jobs: 'no', castings: 'id', heats: 'no', logs: 'id', ncrs: 'id' };
-  const cfgForm = () => ({ ppc: S.settings.ppc || {}, rm: S.settings.rm || {}, mould: S.settings.mould || {}, melt: S.settings.melt || {}, charge: S.settings.charge || {}, seeded: S.settings.seeded === true ? 1 : (S.settings.seeded || 0), lists: S.settings.lists || {}, actionCls: S.settings.actionCls || {}, overrides: S.settings.overrides || {} });
+  const cfgForm = () => ({ roster: S.settings.roster || {}, ppc: S.settings.ppc || {}, rm: S.settings.rm || {}, mould: S.settings.mould || {}, melt: S.settings.melt || {}, charge: S.settings.charge || {}, seeded: S.settings.seeded === true ? 1 : (S.settings.seeded || 0), lists: S.settings.lists || {}, actionCls: S.settings.actionCls || {}, overrides: S.settings.overrides || {} });
   const desired = () => {
     const m = {};
     Object.keys(COLS).forEach((c) => S[c].forEach((x) => (m[c + '/' + enc(x[COLS[c]])] = x)));
@@ -173,7 +178,7 @@
     reg('meta', (ch) => {
       if (ch.doc.id !== 'config' || ch.type === 'removed') return false;
       const b = clone(ch.doc.data() || {}); const before = JSON.stringify(cfgForm());
-      S.settings.seeded = b.seeded === true ? 1 : (b.seeded || 0); if (b.charge && (b.charge.recipes || b.charge.materials)) S.settings.charge = b.charge; if (b.melt && b.melt.specs) S.settings.melt = b.melt; if (b.mould && b.mould.densResin) S.settings.mould = b.mould; if (b.rm && b.rm.specs) S.settings.rm = b.rm; if (b.ppc && b.ppc.wip) S.settings.ppc = b.ppc; S.settings.lists = b.lists || {}; S.settings.actionCls = b.actionCls || {}; S.settings.overrides = b.overrides || {};
+      S.settings.seeded = b.seeded === true ? 1 : (b.seeded || 0); if (b.charge && (b.charge.recipes || b.charge.materials)) S.settings.charge = b.charge; if (b.melt && b.melt.specs) S.settings.melt = b.melt; if (b.mould && b.mould.densResin) S.settings.mould = b.mould; if (b.rm && b.rm.specs) S.settings.rm = b.rm; if (b.ppc && b.ppc.wip) S.settings.ppc = b.ppc; S.settings.roster = b.roster || {}; S.settings.lists = b.lists || {}; S.settings.actionCls = b.actionCls || {}; S.settings.overrides = b.overrides || {};
       synced['meta/config'] = JSON.stringify(cfgForm()); return before !== synced['meta/config'];
     });
     reg('people', (ch) => {
@@ -382,7 +387,7 @@
     if (!S.settings.inspector) return { error: 'Set the inspector name first (Settings).' };
     const check = QI.eff(checkId);
     if (!QI.can('record', check.stageNo)) return { error: `Stage ${check.stageNo} is recorded by ${(QI.DEPTS.filter((d) => d.stages.includes(check.stageNo) && !d.all)[0] || { name: 'another department' }).name}.` };
-    if (QI.signed(scope, owner, check.stageNo)) return { error: 'This stage is signed off. Ask the QC Manager or Factory Head to return it for rework first.' };
+    if (QI.signed(scope, owner, check.stageNo)) return { error: 'This stage is signed off. Ask the QC Manager or Factory Incharge to return it for rework first.' };
     const ev = QI.evaluate(check, input, ctxFor(scope, owner));
     if (ev.error) return { error: ev.error };
     const key = rkey(scope, owner, checkId);
@@ -412,10 +417,10 @@
 
   /* ---------- casting traveller ---------- */
   const ORDER = PLAN.stages.map((x) => x.no);
-  const ROLE_LABEL = { review: 'inspector sign-off', qc: 'QC Manager approval', head: 'Factory Head approval' };
+  const ROLE_LABEL = { review: 'inspector sign-off', qc: 'QC Manager approval', head: 'Factory Incharge approval' };
   QI.ROLE_LABEL = ROLE_LABEL;
 
-  /* ---- three-step approval per stage: Inspector -> QC Manager -> Factory Head ---- */
+  /* ---- three-step approval per stage: Inspector -> QC Manager -> Factory Incharge ---- */
   const akey = (scope, owner, no) => `${scope}|${owner}|${no}`;
   QI.approval = (scope, owner, no) => (owner && S.approvals[akey(scope, owner, no)]) || null;
   QI.signed = (scope, owner, no) => { const a = QI.approval(scope, owner, no); return !!(a && a.steps && a.steps.inspector); };
@@ -462,13 +467,13 @@
     const step = role === 'review' ? 'inspector' : role;
     const os = QI.ownerStage(no, scope, owner, jobNo ? [QI.job(jobNo)] : QI.jobsOf(scope, owner));
     if (os.status !== role) return { error: `This stage is awaiting ${ROLE_LABEL[os.status] || 'its checks'}.` };
-    if (role === 'review' ? !QI.can('record', no) : !QI.can('approve', role)) return { error: role === 'review' ? 'Only the department that records this stage can sign it off.' : `Only the ${role === 'qc' ? 'QC Manager' : 'Factory Head'} can give this approval.` };
+    if (role === 'review' ? !QI.can('record', no) : !QI.can('approve', role)) return { error: role === 'review' ? 'Only the department that records this stage can sign it off.' : `Only the ${role === 'qc' ? 'QC Manager' : 'Factory Incharge'} can give this approval.` };
     const key = akey(scope, owner, no);
     const a = S.approvals[key] || (S.approvals[key] = { steps: {}, log: [] });
     const w = who(); if (by) w.by = by;
     if (w.uid && Object.values(a.steps).some((x) => x && x.uid === w.uid)) return { error: 'Each approval step must be signed by a different person.' };
     a.steps[step] = { by: w.by, uid: w.uid, ts: w.ts, note: note || '' };
-    a.log.push({ ts: w.ts, by: w.by, action: step === 'inspector' ? 'Inspector sign-off' : step === 'qc' ? 'QC Manager approved' : 'Factory Head approved', note: note || '' });
+    a.log.push({ ts: w.ts, by: w.by, action: step === 'inspector' ? 'Inspector sign-off' : step === 'qc' ? 'QC Manager approved' : 'Factory Incharge approved', note: note || '' });
     QI.save(); return { ok: true, done: step === 'head' };
   };
   QI.returnStage = (scope, owner, no, reason, jobNo) => {
@@ -476,12 +481,12 @@
     if (os.status !== 'qc' && os.status !== 'head') return { error: 'Nothing to return at this step.' };
     if (!QI.can('approve', os.status)) return { error: 'Only the approver for this step can return a stage.' };
     const a = S.approvals[akey(scope, owner, no)]; a.steps = {};
-    a.log.push({ ts: Date.now(), by: who().by, action: `Returned for rework by ${os.status === 'qc' ? 'QC Manager' : 'Factory Head'}`, note: reason || '' });
+    a.log.push({ ts: Date.now(), by: who().by, action: `Returned for rework by ${os.status === 'qc' ? 'QC Manager' : 'Factory Incharge'}`, note: reason || '' });
     QI.save(); return { ok: true };
   };
   QI.reopenStage = (scope, owner, no, reason) => {
     const a = QI.approval(scope, owner, no);
-    if (!a || !QI.can('reopen')) return { error: 'Only the QC Manager or Factory Head can reopen a stage.' };
+    if (!a || !QI.can('reopen')) return { error: 'Only the QC Manager or Factory Incharge can reopen a stage.' };
     a.steps = {}; a.log.push({ ts: Date.now(), by: who().by, action: 'Stage reopened', note: reason || '' });
     QI.save(); return { ok: true };
   };

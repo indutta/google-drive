@@ -30,3 +30,14 @@ In Drive, right-click `app.html` → *Manage versions* → *Upload new version* 
 - Anyone who has the link can open the app and enter data, so share it only with your team.
 - The first phone to open the app loads the starting data (PPC figures as on 12.11.26). Later PPC reports are added by uploading the PDF in the app.
 - Phones need internet to share data. If the connection drops while saving, the app shows "Not saved"; enter it again when the signal is back.
+
+## For everyone else (Android phones, no Claude account, no sign-in)
+1. Open the link you were sent in **Chrome**.
+2. First time only: pick your **position** from the list (QC Manager, Factory Incharge, QC Inspector 1–5) or type your name, and choose your department.
+3. Optional: Chrome menu (⋮) → **Add to Home screen**, so it opens like an app.
+4. Everything you enter is saved to the shared sheet and appears on everyone's phone within about 15 seconds. If the signal drops, wait for the “Shared · live” label before closing.
+
+## Owner only
+- **Settings → People & roles**: type the names of the QC Manager, Factory Incharge and QC Inspectors 1–5.
+- To publish a new version later: replace the `app.html` file in Drive (Manage versions → Upload new version). The link stays the same.
+- Single phone, no sharing needed: send the file `inspection-data.html` by WhatsApp; it opens in Chrome and works offline (data stays on that phone; use Settings → Backup to move it).

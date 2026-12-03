@@ -17,7 +17,7 @@
   /* ================= small components ================= */
   const badge = (t, cls) => `<span class="badge ${cls || ''}">${esc(t)}</span>`;
   const stBadge = (s) => ({ ok: badge('OK', 'ok'), nok: badge('Not OK', 'bad'), none: badge('Pending', 'mute'), done: badge('Complete', 'ok'), fail: badge('Failed – action needed', 'bad'),
-    progress: badge('In progress', 'info'), review: badge('Awaiting inspector sign-off', 'info'), qc: badge('Awaiting QC Manager', 'warn'), head: badge('Awaiting Factory Head', 'warn'), open: badge('Not started', 'mute'), na: badge('Not applicable', 'mute') }[s] || '');
+    progress: badge('In progress', 'info'), review: badge('Awaiting inspector sign-off', 'info'), qc: badge('Awaiting QC Manager', 'warn'), head: badge('Awaiting Factory Incharge', 'warn'), open: badge('Not started', 'mute'), na: badge('Not applicable', 'mute') }[s] || '');
   const dot = (s) => `<span class="dot ${s === 'ok' || s === 'done' ? 'ok' : s === 'nok' || s === 'fail' ? 'bad' : ['progress', 'review', 'qc', 'head'].includes(s) ? 'info' : ''}"></span>`;
   const link = (href, t) => `<a href="#${href}">${esc(t)}</a>`;
   const empty = (msg, extra) => `<div class="empty">${msg}${extra || ''}</div>`;
@@ -67,7 +67,10 @@
   };
 
   function profileModal() {
-    modal('Your name and department', `${fld('Your name (stamped on every record you sign)', 'name', QI.me.name, 'required')}
+    const ros = QI.ROSTER_ROLES.filter(([k]) => QI.rosterName(k));
+    const deptFor = { qcm: 'qcm', head: 'head' };
+    modal('Your name and department', `${ros.length ? `<label class="f"><span>I am (pick your position)</span><select name="role" data-act="prof-role"><option value="">– other / not listed –</option>${ros.map(([k, t]) => `<option value="${k}" data-name="${esc(QI.rosterName(k))}" data-dept="${deptFor[k] || 'qa'}">${esc(t)} – ${esc(QI.rosterName(k))}</option>`).join('')}</select></label>` : ''}
+      ${fld('Your name (stamped on every record you sign)', 'name', QI.me.name, 'required')}
       <label class="f"><span>Department</span><select name="dept">${QI.DEPTS.map((d) => `<option value="${d.id}" ${d.id === QI.me.dept ? 'selected' : ''}>${esc(d.name)} – ${esc(d.about)}</option>`).join('')}</select></label>
       <small class="muted">Each department records its own stages; everything else is view-only. Pick the department you work in.</small>`, (f) => {
       if (!val(f, 'name')) return 'Enter your name.';
@@ -77,7 +80,7 @@
   function needInspector(force) {
     if (QI.mode === 'shared') { if (QI.me.dept && QI.me.name && !force) return false; profileModal(); return true; }
     if (S().settings.inspector && !force) return false;
-    modal('Who is inspecting?', combo('Inspector (shown on every record you sign)', 'name', 'inspector', S().settings.inspector, [], { blank: '– choose your name –' }), (f) => {
+    modal('Who is inspecting?', combo('Inspector (shown on every record you sign)', 'name', 'inspector', S().settings.inspector, QI.ROSTER_ROLES.map(([k]) => QI.rosterName(k)).filter(Boolean), { blank: '– choose your name –' }), (f) => {
       const n = cval(f, 'name', 'inspector'); if (!n) return 'Choose or enter your name.'; S().settings.inspector = n; QI.save();
     }, 'Continue');
     return true;
@@ -204,8 +207,8 @@
     if (r.ncr) toast(`${r.ncr.id} raised – ${ch.param}${r.rejected.length ? ` · ${r.rejected.length} casting(s) rejected` : ''}`, 'bad'); else toast('Saved – OK', 'ok');
   }
 
-  /* ---- Inspector -> QC Manager -> Factory Head approval strip ---- */
-  const STEPS = [['inspector', 'Inspector', 'review'], ['qc', 'QC Manager', 'qc'], ['head', 'Factory Head', 'head']];
+  /* ---- Inspector -> QC Manager -> Factory Incharge approval strip ---- */
+  const STEPS = [['inspector', 'Inspector', 'review'], ['qc', 'QC Manager', 'qc'], ['head', 'Factory Incharge', 'head']];
   const uniq = (a) => a.filter((x, i) => a.indexOf(x) === i);
   const stagePeople = (no, key) => uniq(QI.stageOf[no].groups.flatMap((g) => g.steps.flatMap((sp) => sp.checks.flatMap((c) => c[key] || []))));
   function approvalStrip(scope, owner, no, jobs, jobNo) {
@@ -218,8 +221,8 @@
     const boxes = STEPS.map(([k, label, role]) => {
       const s = a && a.steps && a.steps[k];
       const mine = cur === role && (role === 'review' ? QI.can('record', no) : QI.can('approve', role));
-      const asg = k === 'inspector' ? stagePeople(no, 'inspectors') : k === 'head' ? stagePeople(no, 'approvers') : [];
-      return `<div class="ap ${s ? 'done' : cur === role ? 'now' : ''}"><div class="apl">${label}</div>${asg.length && !s ? `<div class="muted sm">Assigned: ${esc(asg.join(', '))}</div>` : ''}${s ? `<div><b>${esc(s.by)}</b></div><div class="muted sm">${fdt(s.ts)}${s.note ? ' · ' + esc(s.note) : ''}</div>`
+      const asg = k === 'inspector' ? QI.rosterInspectors() : k === 'qc' ? [QI.rosterName('qcm')].filter(Boolean) : [QI.rosterName('head')].filter(Boolean);
+      return `<div class="ap ${s ? 'done' : cur === role ? 'now' : ''}"><div class="apl">${label}</div>${asg.length && !s ? `<div class="muted sm">${k === 'inspector' ? 'Inspectors' : 'Assigned'}: ${esc(asg.join(', '))}</div>` : ''}${s ? `<div><b>${esc(s.by)}</b></div><div class="muted sm">${fdt(s.ts)}${s.note ? ' · ' + esc(s.note) : ''}</div>`
         : cur === role ? (mine ? `<button class="btn primary sm" data-act="sign" data-role="${role}" ${data}>${role === 'review' ? 'Sign off checks' : 'Approve'}</button>${role !== 'review' ? `<button class="btn sm" data-act="return-stage" ${data}>Return</button>` : ''}` : '<div class="muted sm">Waiting…</div>')
         : '<div class="muted sm">–</div>'}</div>`;
     }).join('<span class="apa">›</span>');
@@ -449,7 +452,7 @@
     const order = { qc: 0, head: 1, review: 2 };
     list.sort((x, y) => order[x.status] - order[y.status] || x.stageNo - y.stageNo);
     const mineRole = (p) => p.status === 'review' ? QI.can('record', p.stageNo) : QI.can('approve', p.status);
-    return `<div class="hd"><h2>Approvals</h2></div><p class="muted">Every stage is signed three times: <b>Inspector → QC Manager → Factory Head</b>. The next stage opens only after the Factory Head approves.</p>
+    return `<div class="hd"><h2>Approvals</h2></div><p class="muted">Every stage is signed three times: <b>Inspector → QC Manager → Factory Incharge</b>. The next stage opens only after the Factory Incharge approves.</p>
     ${list.length ? table(['Stage', 'Record', 'Castings', 'Waiting for', ''], list.map((p) => `<tr><td>${p.stageNo} · ${esc(QI.stageOf[p.stageNo].name)}</td><td>${esc(SCOPE_LABEL[p.scope])} <b>${esc(p.owner)}</b></td><td>${p.castings.slice(0, 3).map((c) => link('/casting/' + c, c)).join(', ')}${p.castings.length > 3 ? ' +' + (p.castings.length - 3) : ''}</td><td>${stBadge(p.status)}</td><td>${mineRole(p) ? `<a class="btn sm primary" href="#/casting/${esc(p.castings[0])}">Open →</a>` : ''}</td></tr>`)) : empty('Nothing is waiting for sign-off or approval.')}`;
   };
 
@@ -482,6 +485,7 @@
 
   /* ---- settings ---- */
   V.settings = () => `<h2>Settings & data</h2>
+    <section class="card"><h3>People & roles</h3><div class="muted sm pad">Type each person's name. Names appear as the assigned approvers on every stage and can be picked when a person joins the app.</div>${QI.ROSTER_ROLES.map(([k, t]) => `<label class="f"><span>${esc(t)}</span><input data-act="roster-set" data-k="${k}" value="${esc(QI.rosterName(k))}" placeholder="Name" ${QI.can('admin') ? '' : 'disabled'}></label>`).join('')}</section>
     ${QI.mode === 'shared' ? `<section class="card"><h3>Departments using this app</h3>${Object.values(QI.people).length ? table(['Name', 'Department'], Object.values(QI.people).map((p) => `<tr><td>${esc(p.name)}</td><td>${esc((QI.DEPTS.find((d) => d.id === p.dept) || {}).name || '')}</td></tr>`)) : '<div class="muted">Nobody has chosen a department yet.</div>'}</section>` : ''}<section class="card"><h3>Inspector</h3><div class="row"><b>${esc(S().settings.inspector || 'not set')}</b><button class="btn" data-act="change-insp">Change / add inspector</button></div><div class="muted sm">Your name is stamped on every result you record. On a shared phone, switch inspector here.</div></section>
     <section class="card"><h3>Customers & casting items</h3><div class="muted sm pad">The item dropdown on a new work order shows the items listed here for the chosen customer.</div>
       ${QI.opts('customer').map((c) => { const it = QI.opts('part:' + c); return `<div class="li"><b>${esc(c)}</b> <span class="muted sm">${it.length ? esc(it.join(' · ')) : 'no items yet'}</span> <button class="btn sm" data-act="edit-items" data-c="${esc(c)}">Edit items</button></div>`; }).join('')}
@@ -510,7 +514,7 @@
       const done = x.items.filter((i) => i.owner);
       if (!done.length) { return; }
       const ap = x.approval && x.approval.steps || {};
-      rows.push(`<tr class="rs"><td colspan="7">Stage ${x.stage.no} · ${esc(x.stage.name)}<div class="sm">Inspector: ${ap.inspector ? esc(ap.inspector.by) + ', ' + fd(ap.inspector.ts) : '–'} · QC Manager: ${ap.qc ? esc(ap.qc.by) + ', ' + fd(ap.qc.ts) : '–'} · Factory Head: ${ap.head ? esc(ap.head.by) + ', ' + fd(ap.head.ts) : '–'}</div></td></tr>`);
+      rows.push(`<tr class="rs"><td colspan="7">Stage ${x.stage.no} · ${esc(x.stage.name)}<div class="sm">Inspector: ${ap.inspector ? esc(ap.inspector.by) + ', ' + fd(ap.inspector.ts) : '–'} · QC Manager: ${ap.qc ? esc(ap.qc.by) + ', ' + fd(ap.qc.ts) : '–'} · Factory Incharge: ${ap.head ? esc(ap.head.by) + ', ' + fd(ap.head.ts) : '–'}</div></td></tr>`);
       x.items.forEach((i) => {
         const a = i.owner ? QI.last(i.scope, i.owner, i.check.id) : null;
         const ch = QI.eff(i.check.id);
@@ -552,6 +556,8 @@
   const ACT = {
     toggle: (el) => { const k = el.dataset.key; ui.open[k] = !ui.open[k]; render(); },
     'save-check': (el) => saveCheck(el.dataset.key),
+    'prof-role': (el) => { const o = el.selectedOptions[0]; const f = el.form; if (!o || !o.dataset.name) return; f.elements.name.value = o.dataset.name; if (f.elements.dept) f.elements.dept.value = o.dataset.dept; },
+    'roster-set': (el) => { const r = QI.setRoster(el.dataset.k, el.value); if (r.error) { toast(r.error, 'bad'); render(); return; } toast('Name saved', 'ok'); },
     'track-date': (el) => { ui.trackDate = ui.trackDate || {}; ui.trackDate[el.dataset.no] = el.value; render(); },
     'flow-date': (el) => { ui.flowDate = ui.flowDate || {}; ui.flowDate[el.dataset.sec] = el.value; render(); },
     'stage-toggle': (el) => { const k = el.dataset.k; const cur = ui.stageOpen[k]; const sec = el.closest('.stage'); const isOpen = !!$('.sb', sec); ui.stageOpen[k] = !isOpen; render(); },
@@ -560,7 +566,7 @@
     'report-dl': (el) => { const r = $('.report'); download(`inspection-report-${el.dataset.id}.html`, `<!doctype html><meta charset="utf-8"><title>Inspection report ${el.dataset.id}</title><style>body{font:13px system-ui;margin:16px}table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border:1px solid #999;padding:3px 6px;text-align:left;vertical-align:top}th{background:#eee}.sm{font-size:11px}.rs td{background:#d9ead3;font-weight:700}header{display:flex;justify-content:space-between;border-bottom:2px solid #000;margin-bottom:8px}.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}.sig div{border-top:1px solid #000}</style>${r.outerHTML}`, 'text/html'); },
     sign: (el) => {
       if (needInspector()) return; const d = el.dataset; const role = d.role;
-      const title = role === 'review' ? 'Inspector sign-off' : role === 'qc' ? 'QC Manager approval' : 'Factory Head approval';
+      const title = role === 'review' ? 'Inspector sign-off' : role === 'qc' ? 'QC Manager approval' : 'Factory Incharge approval';
       modal(`${title} – stage ${d.no}`, `<p>${role === 'review' ? 'Confirms every check in this stage has been inspected and recorded. The checks lock after sign-off.' : 'Confirms you have reviewed this stage’s results.'}</p>${fld('Signing as', 'by', S().settings.inspector, QI.mode === 'shared' ? 'readonly' : '')}${combo('Remarks (optional)', 'note', 'signNote', '', [], { blank: '– none –' })}`,
         (f) => { const r = QI.signoff(d.scope, d.owner, +d.no, role, val(f, 'by'), cval(f, 'note', 'signNote'), d.job || null); if (r.error) return r.error; toast(r.done ? 'Stage fully approved' : 'Signed – passed to the next approver', 'ok'); }, role === 'review' ? 'Sign off' : 'Approve');
     },
@@ -637,7 +643,7 @@
       if (sl.form.classList.contains('chkform')) liveEval(sl.form);
     }
     const el = e.target; if (!el.dataset || !el.dataset.act) return;
-    if (['applic', 'set-heat', 'set-log', 'import-json', 'flow-date', 'track-date'].includes(el.dataset.act)) ACT[el.dataset.act](el);
+    if (['applic', 'set-heat', 'set-log', 'import-json', 'flow-date', 'track-date', 'prof-role', 'roster-set'].includes(el.dataset.act)) ACT[el.dataset.act](el);
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
@@ -655,6 +661,7 @@
   function knuckleData() {
     const st = S(); st.settings.inspector = st.settings.inspector || 'Data entry';
     const jobNo = 'SONA-KNUCKLE';
+    if (!QI.can('create', 'job') || !QI.can('create', 'heat') || !QI.can('create', 'log') || !QI.can('create', 'casting')) return ['Only Quality (QA / QC Manager) can enter this data.'];
     if (!QI.job(jobNo)) QI.addJob({ no: jobNo, customer: 'Sona', po: '', qty: String(KN.length), part: 'Knuckle', drawing: '', pattern: '', grade: '', dims: '' });
     const j = QI.job(jobNo); Object.keys(j.applic || {}).forEach((k) => { j.applic[k] = false; });
     const ok = (scope, owner, id, input) => QI.record(scope, owner, id, Object.assign({ action: '' }, input));
@@ -681,7 +688,7 @@
 
   /* ================= router ================= */
   const GROUPS = [['dashboard', '🏠', 'Today'], ['tracker', '📈', 'Tracker'], ['flow', '🔀', 'Flow'], ['castings', '🔩', 'Castings'], ['more', '☰', 'More']];
-  const PERM = { 'new-job': ['create', 'job'], 'edit-job': ['create', 'job'], applic: ['create', 'job'], 'add-castings': ['create', 'casting'], 'new-heat': ['create', 'heat'], 'edit-heat': ['create', 'heat'],
+  const PERM = { 'roster-set': ['admin'], 'new-job': ['create', 'job'], 'edit-job': ['create', 'job'], applic: ['create', 'job'], 'add-castings': ['create', 'casting'], 'new-heat': ['create', 'heat'], 'edit-heat': ['create', 'heat'],
     'new-log': ['create', 'log'], 'heat-spec': ['spec'], 'heat-add': ['link', 'heat'], 'set-heat': ['link', 'heat'], 'set-log': ['link', 'log'], release: ['release'], 'reject-casting': ['reject'],
     'ncr-close': ['ncr'], 'ht-add': ['ht'], 'ht-del': ['ht'], 'ht-save': ['ht'], 'ht-delplan': ['ht'], 'mpl-new': ['mplan'], 'mpl-save': ['mplan'], 'mpl-addrow': ['mplan'], 'mpl-delrow': ['mplan'], 'mpl-additem': ['mplan'], 'mpl-delitem': ['mplan'], 'rm-new': ['rm'], 'rm-save': ['rm'], 'rm-addcheck': ['rm'], 'rm-delcheck': ['rm'], 'cm-lots': ['charge'], 'mp-new': ['mould'], 'mp-save': ['mould'], 'mp-post': ['mould'], 'mp-addline': ['mould'], 'mp-delline': ['mould'], 'mp-additem': ['mould'], 'mp-delitem': ['mould'], 'ml-new': ['melt'], 'ml-save': ['melt'], 'ml-post': ['melt'], 'ml-sign': ['melt'], 'ml-addscrap': ['melt'], 'ml-addalloc': ['melt'], 'cm-save': ['charge'], 'cm-dup': ['charge'], 'cm-del': ['charge'], 'cm-toheat': ['charge'], 'cm-plan': ['charge'], 'edit-items': ['master'], 'add-customer': ['master'], 'edit-check': ['plan'], 'export-json': ['admin'], 'import-json': ['admin'], demo: ['admin'], wipe: ['admin'] };
   function applyPerms(root) {
@@ -741,6 +748,7 @@
     if ($('#dlg').open || $('form.chkform')) { ui.stale = true; $('#stale').hidden = false; } else render();
   };
   QI.onError = (e) => toast('Not saved: ' + ((e && e.code === 'not_writer') || (e && /permission|writer|denied/i.test(e.message || '')) ? 'you have view-only access.' : (e && e.message) || 'connection problem.'), 'bad');
+  window.addEventListener('gasdb-error', (e) => toast(e.detail || 'Not saved – connection problem.', 'bad'));
   if (!HOSTED) QI.seed();
   render();
   if (HOSTED) {

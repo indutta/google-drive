@@ -48,12 +48,20 @@
   function flush() {
     flushTimer = null; if (!queue.length) return;
     const batch = queue; queue = [];
-    run('dbWrite', batch.map((q) => [q[0], q[1]])).then(() => { batch.forEach((q) => q[2]()); setTimeout(poll, 1200); }, (e) => batch.forEach((q) => q[3](e)));
+    run('dbWrite', batch.map((q) => [q[0], q[1]])).then(() => { setTimeout(poll, 1200); if (queue.length && !flushTimer) flushTimer = setTimeout(flush, 250); },
+      () => {                                                    // keep the entries and try again; tell the app only after several failures
+        batch.forEach((q) => { q.tries = (q.tries || 0) + 1; });
+        const keep = batch.filter((q) => q.tries < 6); queue = keep.concat(queue);
+        if (keep.length < batch.length) window.dispatchEvent(new CustomEvent('gasdb-error', { detail: 'Some entries could not be saved – check your connection.' }));
+        if (queue.length && !flushTimer) flushTimer = setTimeout(flush, 3000);
+      });
   }
   function write(path, json) {
     if (json == null) delete all[path]; else all[path] = json;
     notifyAll();                                                   // own change shows at once
-    return new Promise((ok, no) => { queue.push([path, json, ok, no]); if (!flushTimer) flushTimer = setTimeout(flush, 250); });
+    queue = queue.filter((q) => q[0] !== path); queue.push([path, json]);   // a newer value of the same document replaces the older one
+    if (!flushTimer) flushTimer = setTimeout(flush, 250);
+    return Promise.resolve();
   }
   const db = {
     collection: (col) => ({ onSnapshot: (cb, err) => { const l = { col, cb, err, known: {}, first: true }; listeners.push(l); start(); if (loaded) notify(l); else if (failed) { l.first = false; setTimeout(() => err && err(failed), 0); } return () => { const i = listeners.indexOf(l); if (i >= 0) listeners.splice(i, 1); }; } }),
