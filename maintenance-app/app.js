@@ -26,12 +26,12 @@ const MACHINES=[
  {id:'RT',n:'Reclamation Tower',a:'Moulding',dt:null,spend:98923,
   M:{risk:'HIGH',h:47,drv:'Screen clogging / butterfly valve / air leakage',act:'Resolve air leakage; inspect screen, seals and pneumatic valve'},
   E:{risk:'OK',h:null,drv:'Conveyor/screw drive motors',act:'Monthly megger; calibrate differential pressure sensor'}},
- {id:'IFB',n:'Induction Furnace-B',a:'Melting',dt:null,spend:447184,
-  M:{risk:'WATCH',h:null,drv:'Tilting mechanism / crucible wear',act:'Weekly tilt mechanism, monthly crucible wear pattern'},
-  E:{risk:'CRITICAL',h:8,drv:'Coil insulation / busbar / cooling / lining hot spots',act:'Immediate coil insulation, busbar and cooling-water inspection'}},
- {id:'IFC',n:'Induction Furnace-C',a:'Melting',dt:null,spend:148649,
-  M:{risk:'WATCH',h:null,drv:'Tilting mechanism / crucible wear',act:'Weekly tilt mechanism, monthly crucible wear pattern'},
-  E:{risk:'HIGH',h:40,drv:'Electrical power / coil / cooling system',act:'Monthly condition monitoring; cooling and electrical connection checks'}},
+ {id:'IFB',n:'Induction Furnace-B',a:'Melting',dt:270.4,bd:4,spend:447184,note:'3 T · Inductotherm VIP 1500 kW (PT5085). Breakdown register Oct-25–Nov-26: 4 stops, 270 h. Spares used Jan-25–Dec-26: ₹5.42 L.',
+  M:{risk:'HIGH',h:30,drv:'Tilt hydraulics — 2 hose bursts Oct-26 (crucible short heated the hoses), 5 cylinder seal kits & 135 L oil used, power-pack oil filter overdue',act:'Weekly hose & tilt-cylinder check; keep hoses clear of crucible/coil heat; change power-pack oil filter & clean circuit (Inductotherm, Dec-25)'},
+  E:{risk:'CRITICAL',h:15,drv:'Water ingress — chill-block seepage blew the inverter diode assembly (Dec-25); water leak from power cable / water-cooled lead (Oct-26, 5½ days down)',act:'Check panel & water-cooled leads for leaks before every start-up; DM water conductivity weekly; fit the 2 missing bleeder resistors; keep a spare diode assembly'}},
+ {id:'IFC',n:'Induction Furnace-C',a:'Melting',dt:39.1,bd:3,spend:148649,note:'3 T · shares the Inductotherm 1500 kW power unit with B. Breakdown register Oct-25–Nov-26: 3 stops, 39 h. Spares used Jan-25–Dec-26: ₹2.00 L.',
+  M:{risk:'HIGH',h:35,drv:'Tilt hydraulics — cylinder seal failure (Dec-25, 38 h down), power-pack pump jam (2026); 3 seal kits & 160 L oil used',act:'Monthly seal, pump & oil check; oil filtration; keep 2 seal kits FFIT004748 in stock'},
+  E:{risk:'HIGH',h:35,drv:'Random SCR over-voltage tripping — Inductotherm (Jun-26): change control card & OVP module, still open; high-temperature trips',act:'Raise indent for control card + OVP module; log each trip; check DM water flow & temperature'}},
  {id:'PB',n:'Pouring Bay',a:'Melting',dt:null,spend:230249,
   M:{risk:'HIGH',h:33,drv:'Ladle tilting / seals / lip plates',act:'Monthly pouring mechanism and seal inspection'},E:null},
  {id:'E5',n:'EOT Crane 5 MT',a:'Melting',dt:13.1,bd:5.3,spend:91791,
@@ -152,12 +152,18 @@ const PRED={
      E:[P('Power-pack motor heating','Log current; check rewound 11 kW motor and cooling','HIGH')]},
  RT:{M:[P('Air leakage at joints / valves','Repair air leakage; inspect butterfly valve and pneumatic valve','HIGH'),P('Screen clogging','Clean screen, check mesh and seals','MEDIUM')],
      E:[P('Differential pressure sensor erratic','Calibrate sensor; check tubing','MEDIUM')]},
- IFB:{E:[P('GLD alarm / earth leakage','Stop melt, inspect coil-to-earth insulation and lining','CRITICAL','GLD wire'),
+ IFB:{E:[P('Water seepage at chill block / panel','Stop and dry the panel; check diode & SCR assemblies for DC short; fix the leak before restart','CRITICAL'),
+         P('Water leak from water-cooled lead / power cable','Isolate supply; replace the water-cooled lead','CRITICAL','Water-cooled lead 12½ ft'),
+         P('ACI trip / humming from panel','Check ACI module FMOD006252 and PS gain resistors','HIGH','ACI module FMOD006252'),
+         P('GLD alarm / earth leakage','Stop melt, inspect coil-to-earth insulation and lining','CRITICAL','GLD wire'),
          P('Coil discolouration / hot spot','Check DM water flow (≥8 LPM per circuit) and coil insulation','CRITICAL'),
          P('Busbar / panel joint heating','Thermal scan, tighten busbar joints','HIGH')],
-      M:[P('Low cooling water flow','Check pump, strainer and hose connections','CRITICAL'),P('Lining thinning / hot spot on shell','Plan relining; reduce power','CRITICAL')]},
- IFC:{E:[P('Cooling or electrical connection alarm','Monthly condition monitoring; check cooling and connections','HIGH'),P('Coil discolouration','Check DM water flow and coil insulation','CRITICAL')],
-      M:[P('Tilt cylinder leak','Replace tilt cylinder seals','HIGH')]},
+      M:[P('Hydraulic hose burst / leak','Look for crucible short / hot spot near the hose; replace hose FFIT4042','CRITICAL','Hydraulic hose FFIT4042'),P('Tilt slow / drifting','Replace tilt cylinder seal kit FFIT004748; check oil level & filter','HIGH','Cylinder seal kit FFIT004748'),
+         P('Low cooling water flow','Check pump, strainer and hose connections','CRITICAL'),P('Lining thinning / hot spot on shell','Plan relining; reduce power','CRITICAL')]},
+ IFC:{E:[P('Random SCR over-voltage trip','Change control card & OVP module (Inductotherm recommendation, Jun-26)','HIGH'),P('High temperature trip','Check DM water flow & temperature and cooling tower','HIGH'),
+         P('Cooling or electrical connection alarm','Monthly condition monitoring; check cooling and connections','HIGH'),P('Coil discolouration','Check DM water flow and coil insulation','CRITICAL')],
+      M:[P('Tilt slow / cylinder leak','Replace tilt cylinder seal kit FFIT004748','HIGH','Cylinder seal kit FFIT004748'),P('Hydraulic pressure drop','Check power-pack pump for jam; clean suction strainer; change oil filter','HIGH','Hydraulic oil filter (tilter power pack)'),
+         P('Hydraulic hose burst / leak','Replace hose FFIT4042; check routing away from heat','HIGH','Hydraulic hose FFIT4042')]},
  PB:{M:[P('Ladle tilting stiff / noisy','Inspect tilt gearbox, seals and lip plates','HIGH')]},
  E5:{M:[P('Wire rope broken strands / kinks','Stop crane; replace rope if > 10% broken wires in one lay','CRITICAL'),P('LT brake not holding','Adjust/replace brake lining; check coupling','CRITICAL'),P('CT wheel noise / bearing temp > 70 °C','Inspect CT wheel and bearing','HIGH')],
      E:[P('Electromagnet weak / intermittent','Check magnet coil, cable and rectifier','CRITICAL'),P('Carbon brush sparking','Replace brushes, clean collector rail','HIGH')]},
@@ -180,6 +186,13 @@ const PRED={
 // Critical spares (min stock) from the predictive dashboard; stock matched to stores list by pattern
 const CRIT=[
  {k:'gld',pr:'IMMEDIATE',d:'E',m:'IFB',n:'GLD wire',spec:'Inductotherm spec',min:1,u:'Set',cost:5000,lead:7,re:/\bGLD\b/},
+ {k:'ifhose',pr:'HIGH',d:'M',m:'IFB',n:'Hydraulic hose FFIT4042',spec:'3/4" × 25", Inductotherm · B & C tilt',min:2,u:'Nos',cost:2956,lead:21,re:/FFIT4042/},
+ {k:'ifseal',pr:'HIGH',d:'M',m:'IFC',n:'Cylinder seal kit FFIT004748',spec:'160 mm bore tilt cylinder · B & C',min:2,u:'Set',cost:4654,lead:21,re:/FFIT004748/},
+ {k:'ifwcl',pr:'HIGH',d:'E',m:'IFB',n:'Water-cooled lead 12½ ft',spec:'24 No., for 3 T furnace',min:1,u:'Nos',cost:39654,lead:45,re:/WATER COOLED LEAD/},
+ {k:'ifscr',pr:'HIGH',d:'E',m:'IFC',n:'High-performance SCR FIMP005166',spec:'147-3176-PE, 3 T furnace',min:1,u:'Nos',cost:40135,lead:45,re:/FIMP005166/},
+ {k:'ifdiode',pr:'HIGH',d:'E',m:'IFB',n:'High-performance diode FIMP5021',spec:'Inverter diode (assembly FDEV000192 used Dec-25)',min:1,u:'Nos',cost:52320,lead:45,re:/FIMP5021/},
+ {k:'ifaci',pr:'HIGH',d:'E',m:'IFB',n:'ACI module FMOD006252',spec:'Inductotherm, replaced Jun-26',min:1,u:'Nos',cost:24488,lead:45,re:/FMOD006252/},
+ {k:'ifhpf',pr:'HIGH',d:'M',m:'IFB',n:'Hydraulic oil filter (tilter power pack)',spec:'Oven tilter power pack',min:2,u:'Nos',cost:13200,lead:21,re:/OIL FILTER FOR OVEN/},
  {k:'ck40',pr:'IMMEDIATE',d:'M',m:'RO',n:'Seal Kit CK-40/18',spec:'OSCAR DRG OE/2469',min:1,u:'Set',cost:9440,lead:7,re:/CK-?40/},
  {k:'sn513',pr:'IMMEDIATE',d:'M',m:'SB',n:'Plummer block SN-513 + 22211EK',spec:'FAG',min:3,u:'Set',cost:16350,lead:5,re:/SN 513/},
  {k:'oil68',pr:'HIGH',d:'M',m:'RO',n:'Hydraulic Oil-68',spec:'Grade 68',min:720,u:'Ltr',cost:86400,lead:3,re:/^(HYDRAULIC )?OIL-68$/},
@@ -356,14 +369,17 @@ const SVC=[
  {k:'ga55',n:'GA-55 kW air compressor (Atlas Copco) service',f:3,q:1,last:'2026-09',d:'M',m:'CP'},
  {k:'ltir',n:'LT panel IR testing (insulation resistance)',f:3,q:1,last:null,d:'E'},
  {k:'poll',n:'Pollution testing',f:6,q:11,last:'2026-09',d:'S'},
- {k:'stat',n:'Statutory testing of lifting tackles & pressure vessels (Factory Rules)',f:6,q:26,last:'2026-06',d:'S'}];
-const SVC_F={3:'Quarterly',6:'Half yearly',12:'Yearly'},SVC_D={E:'Elec',M:'Mech',S:'Statutory'};
-function svcLast(x){const o=S.svc[x.k];return o&&o.last?o.last:(x.last?x.last+'-01':null)}
+ {k:'stat',n:'Statutory testing of lifting tackles & pressure vessels (Factory Rules)',f:6,q:26,last:'2026-06',d:'S'},
+ {k:'iipl',n:'Induction furnace B & C — Inductotherm service visit (2 per year)',f:6,q:1,last:'2026-06-09',d:'E',m:'IFB'},
+ {k:'ifhpf',n:'Induction furnace B & C — tilter power-pack oil filter change & hydraulic circuit cleaning',f:6,q:2,last:null,d:'M',m:'IFB'},
+ {k:'ifdm',n:'Induction furnace B & C — DM cooling-water quality test & panel / lead leak check',f:1,q:2,last:null,d:'E',m:'IFB'}];
+const SVC_F={1:'Monthly',3:'Quarterly',6:'Half yearly',12:'Yearly'},SVC_D={E:'Elec',M:'Mech',S:'Statutory'};
+function svcLast(x){const o=S.svc[x.k];return o&&o.last?o.last:(x.last?(x.last.length>7?x.last:x.last+'-01'):null)}
 function svcDue(x){const l=svcLast(x);if(!l)return null;const d=parseD(l);return dstr(new Date(d.getFullYear(),d.getMonth()+x.f,d.getDate()))}
 function svcDays(x){const du=svcDue(x);return du?Math.round((parseD(du)-parseD(today()))/864e5):-99999}
 function svcState(x){const n=svcDays(x);return n<0?'over':n<=7?'soon':'ok'}
 function svcDueList(){return SVC.filter(x=>svcState(x)!=='ok').sort((a,b)=>svcDays(a)-svcDays(b))}
-function svcLastTxt(x){const l=svcLast(x);if(!l)return 'no record';const o=S.svc[x.k];return o&&o.last?fmtD(l):MON[+l.slice(5,7)-1]+'-'+l.slice(2,4)}
+function svcLastTxt(x){const l=svcLast(x);if(!l)return 'no record';const o=S.svc[x.k];return (o&&o.last)||(x.last&&x.last.length>7)?fmtD(l):MON[+l.slice(5,7)-1]+'-'+l.slice(2,4)}
 function svcWhen(x){const n=svcDays(x),du=svcDue(x);return !du?'PENDING — no service record':n<0?'OVERDUE '+(-n)+' days (due '+fmtD(du)+')':n===0?'due TODAY':'due '+fmtD(du)+' (in '+n+' day'+(n===1?'':'s')+')'}
 function svcText(list){list=list||svcDueList();const soon=list.filter(x=>svcState(x)==='soon'),over=list.filter(x=>svcState(x)==='over');
   const L=['🗓️ *MAJOR SERVICE REMINDER — DATRE FALTA*',DOW[new Date().getDay()]+', '+fmtD(today())+' · by '+me(),''];
@@ -525,7 +541,7 @@ function mSheet(id){
   const hist=Object.values(S.breakdowns).filter(b=>b.m===id).sort((a,b)=>b.start-a.start).slice(0,6);
   const dt=downtime()[id]||{};const fy=fyMonths().reduce((a,ym)=>a+(dt[ym]||0),0);
   const html=`<div class="form">
-   <div class="row"><span class="pill ${statusCls(s)}">${s}</span><span class="small muted">${m.a} · FY downtime ${hrs(fy)} h${m.dt?` · history avg ${m.dt} h/yr, ${m.bd} breakdowns/yr`:''}${m.spend?` · FY25-26 spares ${inr(m.spend)}`:''}</span></div>
+   <div class="row"><span class="pill ${statusCls(s)}">${s}</span><span class="small muted">${m.a} · FY downtime ${hrs(fy)} h${m.dt?` · history avg ${m.dt} h/yr, ${m.bd} breakdowns/yr`:''}${m.spend?` · FY25-26 spares ${inr(m.spend)}`:''}</span></div>${m.note?`<p class="small" style="margin:4px 0 0">${esc(m.note)}</p>`:''}
    <div><div class="lbl">Set status</div><div class="seg" id="mst">${['Running','Watch','Under PM','Idle'].map(x=>`<button aria-pressed="${s===x}" data-v="${x}">${x}</button>`).join('')}</div>
    <p class="small muted">A breakdown with “machine stopped” sets status to Breakdown automatically until it is closed.</p></div>
    <label class="f">Status note / condition reading<input type="text" id="mnote" value="${esc(rec.note||'')}" placeholder="e.g. Bearing temp 64 °C, oil top-up 15 L this month"></label>
