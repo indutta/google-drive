@@ -14,9 +14,15 @@ A phone-first app that shows, on one screen, how six plant areas are doing right
 3. Chrome menu (⋮) → **Add to Home screen** / **Install app**.
 
 ## The data
-The numbers in `data.json` are **sample data**, and the app says so in a banner. They are not live plant readings.
-To go live, serve a JSON feed with the same shape as `data.json` (from your ERP, MES, or a Google Sheet turned into JSON) and set
-`"sample": false`. Paste its address in the app under **Settings → Data source address**, or change `DEFAULT_URL` in `index.html`.
-The feed must allow cross-origin requests (CORS) if it lives on another domain. The app refreshes every 60 seconds while open.
+`data.json` now holds **real figures** from the PPC Daily Performance Report as on 08.12.26 (emailed by `ppc@datre.com`)
+and the PO emails of 5–9 Dec. Nothing is invented. Two things are calculated by hand and labelled as such: month-end
+"pace" (copied from the report's own Monthly Rate column) and "days of white iron scrap left" (balance divided by this
+month's daily use).
 
-Each area needs: `id`, `name`, `icon`, `status` (`good|warning|serious|critical`), `headline`, `kpis[]`, `trend`, `items[]`.
+Not in the PPC report, so shown as **No data**: Heat Treatment and Maintenance. Quality shows only the rejection figures
+the report carries. A seventh tile, Despatch, was added because it is the largest gap against target.
+
+To refresh: replace `data.json` with the next daily report's figures (same shape), or serve the same JSON from a URL and
+paste it in the app under Settings. Statuses (`good|warning|serious|critical|nodata`) are set in the file; the thresholds
+used so far are: critical = stock below 50 % of safety stock (the report's own red rule), serious = despatch pace under
+half of target, warning = rejection above the monthly level.

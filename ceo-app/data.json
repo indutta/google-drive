@@ -1,96 +1,100 @@
 {
-  "sample": true,
+  "sample": false,
   "plant": "Datre Corporation Limited · Falta",
-  "updated": "2026-10-10T09:30:00+05:30",
+  "asOf": "08.12.26",
+  "updated": "2026-12-09T06:40:43Z",
+  "source": "PPC Daily Performance Report as on 08.12.26 (email from ppc@datre.com, 9 Dec) and PO emails of 5–9 Dec. Figures are copied from those documents; 'pace' and 'days of cover' are calculated.",
   "areas": [
     {
       "id": "melting", "name": "Melting", "icon": "flame", "status": "good",
-      "headline": { "value": "4.1", "unit": "t poured today", "sub": "target 4.3 t" },
+      "headline": { "value": "8.0", "unit": "t liquid metal today", "sub": "3 big heats done" },
       "kpis": [
-        { "label": "Heats done", "value": "5 / 6", "status": "good" },
-        { "label": "Metal poured", "value": "4.1 t", "target": "target 4.3 t", "status": "good" },
-        { "label": "Power use", "value": "780 kWh/t", "target": "target ≤ 800", "status": "good" },
-        { "label": "Furnace lining", "value": "62 / 80 heats", "target": "relining at 80", "status": "good" }
+        { "label": "Liquid metal today", "value": "8.00 t", "status": "good" },
+        { "label": "Liquid metal this month", "value": "58.5 t", "target": "pace 225.7 t for the month", "status": "good" },
+        { "label": "Liquid metal, year to date", "value": "1,178 t", "status": "good" },
+        { "label": "Yield today", "value": "70.5 %", "target": "70.7 % this month", "status": "good" }
       ],
-      "trend": { "label": "Metal poured, last 7 days", "unit": "t", "points": [3.8, 4.4, 4.0, 4.5, 3.9, 4.2, 4.1] },
       "items": [
-        { "status": "good", "text": "Heat 5 tapped on temperature, chemistry within spec", "time": "09:05" },
-        { "status": "good", "text": "Heat 6 charging started", "time": "09:20" }
+        { "status": "good", "text": "MLT: 3 big heats done on 8 Dec", "time": "08 Dec" }
       ]
     },
     {
-      "id": "moulding", "name": "Moulding", "icon": "layers", "status": "warning",
-      "headline": { "value": "86", "unit": "% of plan", "sub": "310 of 360 moulds" },
+      "id": "moulding", "name": "Moulding and Casting", "icon": "layers", "status": "good",
+      "headline": { "value": "41.4", "unit": "t castings this month", "sub": "target 130.9 t · pace 159.5 t" },
       "kpis": [
-        { "label": "Moulds made", "value": "310 / 360", "status": "warning" },
-        { "label": "Line utilisation", "value": "81 %", "target": "target ≥ 80", "status": "good" },
-        { "label": "Mould scrap", "value": "3.2 %", "target": "target ≤ 2.5", "status": "warning" },
-        { "label": "Pattern changeovers", "value": "3", "status": "good" }
+        { "label": "Castings poured this month", "value": "41.36 t", "target": "target 130.93 t", "status": "good" },
+        { "label": "Month-end pace", "value": "159.5 t", "target": "ahead of target", "status": "good" },
+        { "label": "Machine moulds this month", "value": "92", "target": "plan 278 · pace 355", "status": "good" },
+        { "label": "Poured today", "value": "5.64 t", "target": "9 machine moulds", "status": "good" },
+        { "label": "Left to pour", "value": "90.06 t", "target": "mostly Tega 02718LN00 (187 nos)", "status": "warning" },
+        { "label": "Castings in factory (WIP)", "value": "159.5 t", "target": "139 t moving", "status": "good" }
       ],
-      "trend": { "label": "Moulds vs plan, last 7 days", "unit": "%", "points": [95, 92, 98, 90, 88, 91, 86] },
       "items": [
-        { "status": "warning", "text": "Sand mixer stoppage cost 40 minutes on the morning shift", "time": "08:10" },
-        { "status": "warning", "text": "Mould scrap above target for 3 days running", "time": "Today" }
+        { "status": "good", "text": "Pouring is ahead of the monthly target pace", "time": "08 Dec" },
+        { "status": "warning", "text": "Machine moulding ran only 3 hours on 8 Dec", "time": "08 Dec" }
       ]
     },
     {
-      "id": "heat", "name": "Heat Treatment", "icon": "thermo", "status": "good",
-      "headline": { "value": "4 / 5", "unit": "batches done", "sub": "1 in furnace" },
-      "kpis": [
-        { "label": "Batches completed", "value": "4 / 5", "status": "good" },
-        { "label": "In furnace now", "value": "Batch HT-117", "target": "soaking at 900 °C", "status": "good" },
-        { "label": "Furnace load", "value": "88 %", "status": "good" },
-        { "label": "Temperature deviations", "value": "1", "target": "target 0", "status": "warning" }
-      ],
-      "trend": { "label": "Batches completed, last 7 days", "unit": "", "points": [5, 5, 4, 5, 5, 4, 4] },
+      "id": "heat", "name": "Heat Treatment", "icon": "thermo", "status": "nodata",
+      "headline": { "value": "–", "unit": "no data", "sub": "not in the PPC daily report" },
+      "kpis": [],
       "items": [
-        { "status": "warning", "text": "Batch HT-115 overshot by 12 °C for 6 minutes, held for review", "time": "07:40" }
+        { "status": "nodata", "text": "The PPC daily report has no heat treatment figures. Needs a source, for example the heat treatment log.", "time": "" }
       ]
     },
     {
-      "id": "quality", "name": "Quality Inspection", "icon": "check", "status": "critical",
-      "headline": { "value": "10.1", "unit": "% rejection", "sub": "target ≤ 5 %" },
+      "id": "quality", "name": "Quality Inspection", "icon": "check", "status": "warning",
+      "headline": { "value": "4.7", "unit": "% rejection this month", "sub": "7.2 % for the year" },
       "kpis": [
-        { "label": "Rejection rate", "value": "10.1 %", "target": "target ≤ 5 %", "status": "critical" },
-        { "label": "Castings inspected", "value": "182", "status": "good" },
-        { "label": "Open NCRs", "value": "7", "target": "2 older than 7 days", "status": "warning" },
-        { "label": "Top defect", "value": "Shrinkage", "target": "38 % of rejects", "status": "warning" }
+        { "label": "Rejection this month", "value": "4.72 %", "target": "3.46 % in-house + 1.26 % destructive test", "status": "warning" },
+        { "label": "Rejection, year to date", "value": "7.23 %", "target": "57.33 t · ₹164.07 L", "status": "warning" },
+        { "label": "Rejected this month", "value": "1.43 t", "target": "₹4.30 L · 0.52 t destructive test", "status": "good" },
+        { "label": "Yield today", "value": "70.5 %", "target": "70.7 % this month", "status": "good" }
       ],
-      "trend": { "label": "Rejection rate, last 7 days", "unit": "%", "points": [8.6, 9.1, 9.4, 9.8, 9.9, 10.0, 10.1] },
       "items": [
-        { "status": "critical", "text": "Rejection has risen every day this week and is at a record high", "time": "Today" },
-        { "status": "warning", "text": "2 NCRs open for more than 7 days, still without a root cause", "time": "Today" },
-        { "status": "good", "text": "Customer audit documents ready for the railway line", "time": "08:30" }
+        { "status": "warning", "text": "Year-to-date rejection is 7.23 %, well above this month's 4.72 %", "time": "08 Dec" },
+        { "status": "warning", "text": "The report shows today's total rejection as 34.65 %. Worth asking PPC what that day figure covers", "time": "08 Dec" }
       ]
     },
     {
-      "id": "maintenance", "name": "Maintenance", "icon": "wrench", "status": "serious",
-      "headline": { "value": "2", "unit": "breakdowns open", "sub": "1 on a critical machine" },
-      "kpis": [
-        { "label": "Open breakdowns", "value": "2", "status": "serious" },
-        { "label": "Downtime this month", "value": "18 h", "target": "target ≤ 15 h", "status": "warning" },
-        { "label": "Preventive maintenance done", "value": "88 %", "target": "target ≥ 90", "status": "warning" },
-        { "label": "Spares below minimum", "value": "4 items", "status": "warning" }
-      ],
-      "trend": { "label": "Downtime hours per day, last 7 days", "unit": "h", "points": [0.5, 1.0, 0.0, 2.5, 0.8, 1.5, 2.2] },
+      "id": "maintenance", "name": "Maintenance", "icon": "wrench", "status": "nodata",
+      "headline": { "value": "–", "unit": "no data", "sub": "not in the PPC daily report" },
+      "kpis": [],
       "items": [
-        { "status": "serious", "text": "Furnace cooling-water pump failed. Standby pump running, repair expected by evening", "time": "06:50" },
-        { "status": "warning", "text": "Shot blast machine drive belt worn, part ordered", "time": "Yesterday" }
+        { "status": "nodata", "text": "The PPC daily report has no breakdown or downtime figures. Needs a source, for example a maintenance log.", "time": "" }
       ]
     },
     {
-      "id": "purchase", "name": "Raw Material Purchase", "icon": "truck", "status": "warning",
-      "headline": { "value": "9", "unit": "days of scrap cover", "sub": "reorder level 10 days" },
+      "id": "purchase", "name": "Raw Material Purchase", "icon": "box", "status": "critical",
+      "headline": { "value": "~1", "unit": "day of white iron scrap left", "sub": "3.4 t vs 10 t safety stock" },
       "kpis": [
-        { "label": "Scrap and pig iron cover", "value": "9 days", "target": "reorder at 10", "status": "warning" },
-        { "label": "Open purchase orders", "value": "12", "status": "good" },
-        { "label": "Deliveries due today", "value": "3", "status": "good" },
-        { "label": "Waiting for your approval", "value": "2 POs", "target": "₹ 18.4 L total", "status": "warning" }
+        { "label": "White iron scrap", "value": "3.37 t", "target": "safety stock 10 t · 22.8 t used this month", "status": "critical" },
+        { "label": "Days of white iron scrap", "value": "about 1 day", "target": "calculated at this month's use of 3.3 t/day", "status": "critical" },
+        { "label": "Copper", "value": "0 kg", "target": "safety stock 50 kg", "status": "critical" },
+        { "label": "All raw material", "value": "65.45 t", "target": "₹69 L · 9.41 t bought this month", "status": "good" },
+        { "label": "SS scrap 434 / 444", "value": "2 kg / 0", "target": "no safety stock set", "status": "warning" },
+        { "label": "POs raised 5–9 Dec", "value": "7", "target": "nos. 332, 337, 339, 341, 342, 343, 346", "status": "good" }
       ],
-      "trend": { "label": "Days of scrap cover, last 7 days", "unit": "d", "points": [14, 13, 12, 11, 11, 10, 9] },
       "items": [
-        { "status": "warning", "text": "Scrap cover has fallen below the reorder level. Two POs need approval", "time": "Today" },
-        { "status": "good", "text": "Ferro-alloy delivery received and cleared", "time": "08:45" }
+        { "status": "critical", "text": "White iron scrap is below half of safety stock. 22.8 t used since 1 Dec against 5.5 t received", "time": "08 Dec" },
+        { "status": "critical", "text": "Copper is out of stock, safety stock is 50 kg", "time": "08 Dec" },
+        { "status": "good", "text": "PO 346 raised 9 Dec (Steel and Scrap Pvt Ltd). The mail subjects do not say which material the POs cover", "time": "09 Dec" }
+      ]
+    },
+    {
+      "id": "despatch", "name": "Despatch", "icon": "truck", "status": "serious",
+      "headline": { "value": "11.5", "unit": "t despatched this month", "sub": "target 109 t · pace 44 t" },
+      "kpis": [
+        { "label": "Despatched this month", "value": "11.45 t", "target": "₹34.3 L · target 109.11 t, ₹304.96 L", "status": "serious" },
+        { "label": "Month-end pace", "value": "44.2 t", "target": "₹132 L, about 40 % of target", "status": "serious" },
+        { "label": "Despatched, year to date", "value": "666 t", "target": "₹1,780 L", "status": "good" },
+        { "label": "Still to invoice (orders)", "value": "₹1,106 L", "target": "Tega 787 · Sona BLW 302", "status": "warning" },
+        { "label": "Castings waiting in WIP", "value": "₹378 L", "target": "Tega 320 · Komatsu 17 · Sona 27", "status": "good" },
+        { "label": "Contribution this month", "value": "₹32 L", "target": "approx · ₹462 L up to Nov", "status": "good" }
+      ],
+      "items": [
+        { "status": "serious", "text": "Despatch is on pace for about 40 % of the month's target. Only Tega Samali (11.45 t) has shipped", "time": "08 Dec" },
+        { "status": "warning", "text": "Sona BLW has ₹302 L of orders still to invoice, shown in red in the report", "time": "08 Dec" }
       ]
     }
   ]

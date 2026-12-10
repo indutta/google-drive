@@ -14,7 +14,7 @@
     --text:#111111; --text-2:#52514e; --text-3:#6f6d67;
     --border:rgba(17,17,17,0.12); --accent:#2a78d6;
     --good:#0b7a3b; --warning:#a86a00; --serious:#b54a1c; --critical:#c42b2b;
-    --good-bg:#e3f3e8; --warning-bg:#fbefd2; --serious-bg:#fbe5da; --critical-bg:#fbdede;
+    --nodata:#6f6d67; --nodata-bg:#eceae4; --good-bg:#e3f3e8; --warning-bg:#fbefd2; --serious-bg:#fbe5da; --critical-bg:#fbdede;
     --shadow:0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06);
   }
   @media (prefers-color-scheme: dark){
@@ -95,6 +95,11 @@
   .s-warning{ background:var(--warning-bg); color:var(--warning); }
   .s-serious{ background:var(--serious-bg); color:var(--serious); }
   .s-critical{ background:var(--critical-bg); color:var(--critical); }
+  .s-nodata{ background:var(--nodata-bg); color:var(--text-2); }
+  .d-nodata{ background:var(--text-3);}
+  .kpi .bar.s-nodata{ background:var(--text-3); }
+  .tile.st-nodata{ border-style:dashed; box-shadow:none; }
+  .tile.st-nodata .big{ color:var(--text-3); }
   .tile.st-critical{ border-color:var(--critical); }
   .tile.st-serious{ border-color:var(--serious); }
 
@@ -177,9 +182,10 @@ const dataUrl = () => LS.get("pp-url") || DEFAULT_URL;
 
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
-const RANK = { good:0, warning:1, serious:2, critical:3 };
-const LABEL = { good:"On track", warning:"Watch", serious:"Problem", critical:"Critical" };
+const RANK = { nodata:-1, good:0, warning:1, serious:2, critical:3 };
+const LABEL = { nodata:"No data", good:"On track", warning:"Watch", serious:"Problem", critical:"Critical" };
 const ICON = {
+  nodata:'<path d="M6 12h12"/>',
   good:'<path d="M5 12l5 5 9-10"/>',
   warning:'<path d="M12 8v5M12 17h.01"/>',
   serious:'<path d="M12 7v6M12 17h.01"/>',
@@ -191,6 +197,7 @@ const AREA_ICON = {
   thermo:'<path d="M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0z"/>',
   check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   wrench:'<path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z"/>',
+  box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
   truck:'<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'
 };
 const svgI = (p, extra="") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${p}</svg>`;
@@ -244,36 +251,38 @@ function render(){
     return;
   }
   const msgs = [];
+  if(!data.sample && data.source) msgs.push("<b>Source:</b> " + esc(data.source));
   if(data.sample) msgs.push("<b>Sample data.</b> These figures are illustrative, not live plant readings. Connect your data source in Settings.");
   if(offline) msgs.push("<b>Offline.</b> Showing last saved data from " + esc(ago(data.updated) || "earlier") + ".");
   banner.hidden = msgs.length === 0;
-  banner.className = "banner" + (offline && !data.sample ? " offline" : "");
+  banner.className = "banner" + (!data.sample ? " offline" : "");
   banner.innerHTML = msgs.join("<br>");
 
-  $("sub").textContent = (data.plant || "") + (data.updated && !data.sample ? " · updated " + ago(data.updated) : data.sample ? " · sample data" : "");
+  $("sub").textContent = (data.plant || "") + (data.sample ? " · sample data" : data.asOf ? " · report as on " + data.asOf : "");
 
   const areas = data.areas;
-  const counts = { good:0, warning:0, serious:0, critical:0 };
+  const counts = { nodata:0, good:0, warning:0, serious:0, critical:0 };
   areas.forEach(a => counts[a.status]++);
+  const rep = areas.length - counts.nodata;
   const overall = worst(areas.map(a => a.status));
-  const bad = counts.warning + counts.serious + counts.critical;
+  const bad = counts.warning + counts.serious + counts.critical + counts.nodata;
   const col = `var(--${overall})`;
-  const frac = counts.good / areas.length;
+  const frac = rep ? counts.good / rep : 0;
   const C = 2*Math.PI*26;
   $("summary").innerHTML =
     `<svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
        <circle cx="32" cy="32" r="26" fill="none" stroke="var(--surface-2)" stroke-width="8"/>
        <circle cx="32" cy="32" r="26" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round"
          stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>
-       <text x="32" y="37" text-anchor="middle" font-size="16" font-weight="700" fill="var(--text)">${counts.good}/${areas.length}</text>
+       <text x="32" y="37" text-anchor="middle" font-size="16" font-weight="700" fill="var(--text)">${counts.good}/${rep}</text>
      </svg>
-     <div><h2>${counts.good} of ${areas.length} areas on track</h2>
+     <div><h2>${counts.good} of ${rep} reporting areas on track</h2>
      <p>${bad === 0 ? "Nothing needs your attention right now."
-        : [counts.critical && counts.critical+" critical", counts.serious && counts.serious+" with a problem", counts.warning && counts.warning+" to watch"].filter(Boolean).join(" · ")}</p></div>`;
+        : [counts.critical && counts.critical+" critical", counts.serious && counts.serious+" with a problem", counts.warning && counts.warning+" to watch", counts.nodata && counts.nodata+" with no data"].filter(Boolean).join(" · ")}</p></div>`;
 
   // attention list: every non-good item, worst first
   const att = [];
-  areas.forEach(a => (a.items||[]).forEach(it => { if(it.status !== "good") att.push({ area:a, it }); }));
+  areas.forEach(a => (a.items||[]).forEach(it => { if(it.status !== "good" && it.status !== "nodata") att.push({ area:a, it }); }));
   att.sort((x,y) => RANK[y.it.status] - RANK[x.it.status]);
   $("attn").innerHTML = att.length ? att.slice(0,6).map(({area,it}) =>
     `<li><button data-area="${esc(area.id)}"><span class="dot d-${it.status}" style="margin-top:6px"></span>
@@ -328,7 +337,7 @@ function openArea(id){
   openSheet(
     `<div class="shead"><h2>${esc(a.name)}</h2>${chip(a.status)}
        <button class="iconbtn" data-close aria-label="Close">${svgI('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-     <div class="kpis">${a.kpis.map(k =>
+     <div class="kpis">${(a.kpis||[]).map(k =>
         `<div class="kpi"><div class="l">${esc(k.label)}</div><div class="v">${esc(k.value)}</div>
          <div class="g">${esc(k.target||"")}</div><div class="bar s-${k.status}" title="${LABEL[k.status]}"></div>
          <div class="g" style="margin-top:4px">${LABEL[k.status]}</div></div>`).join("")}</div>
