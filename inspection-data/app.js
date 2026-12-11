@@ -255,7 +255,8 @@
   const stageNowCount = (nos) => S().castings.filter((c) => { if (c.status !== 'active') return false; const x = QI.castingState(c); return x.stageNo && nos.includes(x.stageNo) && x.label.startsWith('Stage'); });
 
   const SECTIONS = () => { const out = []; QI.stages.forEach((st) => { let x = out.find((o) => o.name === st.section); if (!x) out.push(x = { name: st.section, stages: [] }); x.stages.push(st); }); return out; };
-  const owners = (st) => st.scope === 'log' ? S().logs.slice().sort((a, b) => b.id.localeCompare(a.id)).map((l) => ({ id: l.id, label: `${l.date} · shift ${l.shift}`, href: '/log/' + l.id }))
+  const owners = (st) => st.scope === 'job' ? S().jobs.slice().reverse().map((j) => ({ id: j.no, label: j.no + ' · ' + (j.part || ''), href: '/job/' + j.no }))
+    : st.scope === 'log' ? S().logs.slice().sort((a, b) => b.id.localeCompare(a.id)).map((l) => ({ id: l.id, label: `${l.date} · shift ${l.shift}`, href: '/log/' + l.id }))
     : st.scope === 'heat' ? S().heats.slice().reverse().map((h) => ({ id: h.no, label: 'Heat ' + h.no, href: '/heat/' + h.no }))
     : S().castings.filter((c) => c.status === 'active').slice().reverse().map((c) => ({ id: c.id, label: c.id, href: '/casting/' + c.id }));
   const ownerStatus = (st, id) => QI.ownerStage(st.no, st.scope, id, st.scope === 'casting' ? [QI.job((QI.casting(id) || {}).jobNo)].filter(Boolean) : QI.jobsOf(st.scope, id)).status;
@@ -309,7 +310,7 @@
     });
     return Object.keys(days).sort().reverse().map((d) => ({ date: d, rows: days[d].sort((x, y) => x.stage - y.stage || x.id.localeCompare(y.id, undefined, { numeric: true }) || x.a.ts - y.a.ts) }));
   };
-  const ownerHref = (r) => r.scope === 'log' ? '/log/' + r.owner : r.scope === 'heat' ? '/heat/' + r.owner : '/casting/' + r.owner;
+  const ownerHref = (r) => r.scope === 'job' ? '/job/' + r.owner : r.scope === 'log' ? '/log/' + r.owner : r.scope === 'heat' ? '/heat/' + r.owner : '/casting/' + r.owner;
   const ent = (n) => n + (n === 1 ? ' entry' : ' entries');
   const fday = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   function dayCard(sec) {
@@ -330,17 +331,17 @@
       const steps = st.groups.flatMap((g) => g.steps).map((sp) => `<div class="fstep"><b>${esc(sp.id)} ${esc(sp.name)}</b>${sp.optional ? ' ' + badge('per PO / customer plan', 'mute') : ''}${sp.sampled ? ' ' + badge('sampled', 'mute') : ''}<div class="sm"><span class="ftxt g">Frequency: ${esc(sp.checks[0].sample || '')}</span><br><span class="ftxt r">Accept: ${esc(sp.checks.map((c) => c.criteria).filter((x, i, a) => x && a.indexOf(x) === i).join(' · '))}</span></div></div>`).join('<div class="farrow">▼</div>');
       const pend = os.filter((o) => { const x = ownerStatus(st, o.id); return x !== 'done' && x !== 'na'; });
       const done = os.length - pend.length;
-      const what = st.scope === 'log' ? 'shift logs' : st.scope === 'heat' ? 'heats' : 'castings';
+      const what = st.scope === 'log' ? 'shift logs' : st.scope === 'heat' ? 'heats' : st.scope === 'job' ? 'work orders' : 'castings';
       return `<section class="card"><h3>Stage ${st.no} · ${esc(st.name)} <span class="muted sm">recorded per ${SCOPE_LABEL[st.scope].toLowerCase()}</span></h3>${steps}
         ${st.gate ? `<div class="gate"><b>◆ ${esc(st.gate.question)}</b> <span class="muted sm">No → ${esc(st.gate.no)}</span></div>` : ''}
         <h5>Enter records · ${pend.length} of ${os.length} ${what} to do</h5>
         ${st.scope === 'log' && QI.can('create', 'log') ? '<button class="btn sm primary" data-act="new-log">+ New shift log</button>' : ''}${st.scope === 'heat' && QI.can('create', 'heat') ? '<button class="btn sm primary" data-act="new-heat">+ New heat</button>' : ''}
-        ${pend.slice(0, 12).map((o) => `<div class="li"><a href="#${o.href}"><b>${esc(o.label)}</b></a>${stBadge(ownerStatus(st, o.id))}</div>`).join('') || `<div class="muted sm">${os.length ? 'All done ✔' : 'None yet.'}</div>`}${pend.length > 12 ? `<div class="muted sm">+ ${pend.length - 12} more – open from ${st.scope === 'heat' ? 'More → Heats' : st.scope === 'log' ? 'More → Shift logs' : 'Castings'}</div>` : ''}${done ? `<div class="muted sm">${done} complete</div>` : ''}</section>`;
+        ${pend.slice(0, 12).map((o) => `<div class="li"><a href="#${o.href}"><b>${esc(o.label)}</b></a>${stBadge(ownerStatus(st, o.id))}</div>`).join('') || `<div class="muted sm">${os.length ? 'All done ✔' : 'None yet.'}</div>`}${pend.length > 12 ? `<div class="muted sm">+ ${pend.length - 12} more – open from ${st.scope === 'heat' ? 'More → Heats' : st.scope === 'log' ? 'More → Shift logs' : st.scope === 'job' ? 'More → Work orders' : 'Castings'}</div>` : ''}${done ? `<div class="muted sm">${done} complete</div>` : ''}</section>`;
     }).join('');
     return chips + dayCard(cur) + body;
   };
   /* ---- Tracker: heat no -> date -> every test recorded against the heat, in flow sequence ---- */
-  const heatOwners = (no) => { const cs = QI.heatCastings(no); return { heat: [no], log: [...new Set(cs.map((c) => c.logId).filter(Boolean))], casting: cs.map((c) => c.id) }; };
+  const heatOwners = (no) => { const cs = QI.heatCastings(no); return { heat: [no], job: [...new Set(cs.map((c) => c.jobNo).filter(Boolean))], log: [...new Set(cs.map((c) => c.logId).filter(Boolean))], casting: cs.map((c) => c.id) }; };
   const heatStageStatus = (no, st) => {
     const os = heatOwners(no)[st.scope]; if (!os.length) return 'open';
     const xs = os.map((id) => QI.ownerStage(st.no, st.scope, id, st.scope === 'casting' ? [QI.job((QI.casting(id) || {}).jobNo)].filter(Boolean) : QI.jobsOf(st.scope, id)).status);
@@ -386,7 +387,8 @@
     <section class="card"><h3>Inspection requirements for this order <small class="muted">(per PO / customer QAP)</small></h3>
       <div class="chips">${Object.keys(j.applic).map((id) => `<label class="chip"><input type="checkbox" data-act="applic" data-no="${esc(no)}" data-step="${id}" ${j.applic[id] ? 'checked' : ''}> ${id} ${esc(QI.steps[id].name)}</label>`).join('')}</div>
       <div class="muted sm">Unticked steps are skipped for every casting of this order. Mould & core making is sampled and never blocks a casting.</div></section>
-    <section class="card"><h3>Castings (${cs.length})</h3>${cs.length ? castingTable(cs) : empty('No castings yet – add the first one.')}</section>`;
+    <section class="card"><h3>Castings (${cs.length})</h3>${cs.length ? castingTable(cs) : empty('No castings yet – add the first one.')}</section>
+    ${QI.stages.filter((s) => s.scope === 'job').map((s) => { const sts = s.groups.flatMap((g) => g.steps).flatMap((sp) => sp.checks).map((c) => QI.status('job', no, c.id)); return `<section class="card"><h3>Stage ${s.no} · ${esc(s.name)} ${stBadge(sts.every((x) => x === 'ok') ? 'done' : sts.some((x) => x === 'ok') ? 'progress' : 'open')}</h3>${stageBlock(s, 'job', no)}${approvalStrip('job', no, s.no, [j])}</section>`; }).join('')}`;
   };
   function castingTable(cs) {
     return table(['Serial no.', 'Heat', 'Progress', 'Status', ''], cs.map((c) => `<tr><td>${link('/casting/' + c.id, c.id)}</td><td>${c.heatNo ? link('/heat/' + c.heatNo, c.heatNo) : '<span class="muted">–</span>'}</td><td>${progressBar(c)}</td><td>${stateBadge(c)}</td><td>${link('/casting/' + c.id, 'Open →')}</td></tr>`));
@@ -677,17 +679,18 @@
   /* ---- Knuckle (Sona) heat-wise sheet: heats H430, H447, H450 ---- */
   const KN_CHEM = 'C, 0.29, 0.31\nSi, 0.43, 0.62\nMn, 1.16, 1.50\nP, 0.022, 0.031\nS, 0.010, 0.020\nCr, 0.03, 0.30\nMo, 0.12, 0.13\nNi, 0.18, 0.23\nAl, 0.031, 0.048\nSn, 0.003, 0.004';
   const KN = [
-    { no: 'H430', shift: 'A', sand: { '1.1.1': 1.9, '1.1.2': 20, '1.1.3': 1.9, '1.1.4': 18, '1.2.1': 6.2, '1.3.1': 3.2, '1.3.2': 0.34, '1.3.3': 6.9, '1.3.4': 5.75, '1.3.5': 9.1, '1.3.6': 3.7 }, paint: 55, hard: 59, chem: { C: 0.29, Si: 0.43, Mn: 1.16, P: 0.022, S: 0.010, Cr: 0.03, Mo: 0.12, Ni: 0.23, Al: 0.048, Sn: 0.004 }, shake: 28 },
-    { no: 'H447', shift: 'B', sand: { '1.1.1': 1.8, '1.1.2': 19, '1.1.3': 1.8, '1.1.4': 18, '1.2.1': 6.47, '1.3.1': 3.65, '1.3.2': 0.39, '1.3.3': 6.57, '1.3.4': 4.97, '1.3.5': 9.3, '1.3.6': 2.7 }, paint: 55, hard: 57, chem: { C: 0.31, Si: 0.62, Mn: 1.49, P: 0.031, S: 0.018, Cr: 0.30, Mo: 0.13, Ni: 0.19, Al: 0.031, Sn: 0.003 }, shake: 30 },
-    { no: 'H450', shift: 'C', sand: { '1.1.1': 2.0, '1.1.2': 20, '1.1.3': 1.8, '1.1.4': 19, '1.2.1': 6.27, '1.3.1': 3.32, '1.3.2': 0.41, '1.3.3': 6.9, '1.3.4': 5.35, '1.3.5': 9.1 }, paint: 56, hard: 60, chem: { C: 0.29, Si: 0.62, Mn: 1.50, P: 0.030, S: 0.020, Cr: 0.30, Mo: 0.13, Ni: 0.18, Al: 0.036, Sn: 0.003 }, shake: 30 }];
+    { no: 'H430', shift: 'A', resin: 1.9, cat: 20, nResin: 1.9, nCat: 18, nComp: 6.2, fines: 3.2, moist: 0.34, trans: 6.9, comp: 5.75, gas: 9.1, loi: 3.7, paint: 55, hard: 59, chem: { C: 0.29, Si: 0.43, Mn: 1.16, P: 0.022, S: 0.010, Cr: 0.03, Mo: 0.12, Ni: 0.23, Al: 0.048, Sn: 0.004 }, shake: 28 },
+    { no: 'H447', shift: 'B', resin: 1.8, cat: 19, nResin: 1.8, nCat: 18, nComp: 6.47, fines: 3.65, moist: 0.39, trans: 6.57, comp: 4.97, gas: 9.3, loi: 2.7, paint: 55, hard: 57, chem: { C: 0.31, Si: 0.62, Mn: 1.49, P: 0.031, S: 0.018, Cr: 0.30, Mo: 0.13, Ni: 0.19, Al: 0.031, Sn: 0.003 }, shake: 30 },
+    { no: 'H450', shift: 'C', resin: 2.0, cat: 20, nResin: 1.8, nCat: 19, nComp: 6.27, fines: 3.32, moist: 0.41, trans: 6.9, comp: 5.35, gas: 9.1, loi: null, paint: 56, hard: 60, chem: { C: 0.29, Si: 0.62, Mn: 1.50, P: 0.030, S: 0.020, Cr: 0.30, Mo: 0.13, Ni: 0.18, Al: 0.036, Sn: 0.003 }, shake: 30 }];
   function knuckleData() {
     const st = S(); st.settings.inspector = st.settings.inspector || 'Data entry';
     const jobNo = 'SONA-KNUCKLE';
     if (!QI.can('create', 'job') || !QI.can('create', 'heat') || !QI.can('create', 'log') || !QI.can('create', 'casting')) return ['Only Quality (QA / QC Manager) can enter this data.'];
     if (!QI.job(jobNo)) QI.addJob({ no: jobNo, customer: 'Sona', po: '', qty: String(KN.length), part: 'Knuckle', drawing: '', pattern: '', grade: '', dims: '' });
     const j = QI.job(jobNo); Object.keys(j.applic || {}).forEach((k) => { j.applic[k] = false; });
-    const ok = (scope, owner, id, input) => QI.record(scope, owner, id, Object.assign({ action: '' }, input));
-    const results = [];
+    const rec = (scope, owner, id, input) => QI.record(scope, owner, id, Object.assign({ action: '' }, input));
+    const errs = [];
+    const ok = (scope, owner, id, input) => { const r = rec(scope, owner, id, input); if (r && r.error) errs.push(id + ': ' + r.error); return r; };
     KN.forEach((r) => {
       if (!QI.heat(r.no)) QI.addHeat({ no: r.no, date: today(), furnace: '', grade: 'Knuckle' });
       const h = QI.heat(r.no); h.chemSpec = parseSpec(KN_CHEM);
@@ -695,17 +698,25 @@
       let c = QI.jobCastings(jobNo).find((x) => x.heatNo === r.no);
       if (!c) { c = QI.addCastings(jobNo, 1)[0]; }
       c.heatNo = r.no; c.logId = log;
-      Object.keys(r.sand).forEach((id) => results.push([id, ok('log', log, id, { value: r.sand[id] })]));
-      results.push(['1.4.1', ok('log', log, '1.4.1', { value: r.paint })]);
-      results.push(['2.2.1', ok('casting', c.id, '2.2.1', { value: r.hard })]);
-      results.push(['3.3.1', ok('heat', r.no, '3.3.1', { vals: r.chem })]);
-      results.push(['3.5.1', ok('heat', r.no, '3.5.1', { value: r.shake })]);
-      results.push(['5.2.1', ok('heat', r.no, '5.2.1', { value: 920 })]);
-      results.push(['5.2.2', ok('heat', r.no, '5.2.2', { value: 100, result: 'ok' })]);
-      results.push(['5.2.3', ok('heat', r.no, '5.2.3', { value: 4 })]);
+      const sheet = 'Sona sheet, heat ' + r.no;
+      ok('log', log, '2.1.2', { value: r.nComp, result: 'ok', remarks: sheet + ' – new sand C.strength' });
+      ok('log', log, '2.3.1', { value: r.fines, remarks: sheet }); ok('log', log, '2.3.2', { value: r.moist, remarks: sheet });
+      if (r.loi != null) ok('log', log, '2.3.3', { value: r.loi, remarks: sheet });
+      ok('log', log, '2.4.1', { value: r.resin, remarks: sheet + ' – mixed sand resin; new sand resin ' + r.nResin + ' %' });
+      ok('log', log, '2.5.1', { value: r.cat, remarks: sheet + ' – mixed sand catalyst; new sand catalyst ' + r.nCat + ' %' });
+      ok('log', log, '2.12.1', { value: r.comp, remarks: sheet + ' – c.strength' });
+      ok('log', log, '2.12.2', { value: r.trans, remarks: sheet + ' – T.strength (read as transverse)' });
+      ok('log', log, '2.12.3', { value: r.gas, remarks: sheet });
+      ok('casting', c.id, '3.1.1', { value: r.paint, remarks: sheet + ' – paint Baumé' });
+      ok('casting', c.id, '3.2.1', { value: r.hard, remarks: sheet + ' – mould hardness' });
+      ok('heat', r.no, '4.2.1', { vals: r.chem, remarks: sheet });
+      ok('heat', r.no, '4.7.1', { value: r.shake, result: 'ok', remarks: sheet });
+      ok('heat', r.no, '6.3.1', { value: 920, remarks: sheet });
+      ok('heat', r.no, '6.3.2', { value: 100, result: 'ok', remarks: sheet });
+      ok('heat', r.no, '6.3.3', { value: 4, remarks: sheet });
     });
     QI.save();
-    return results.filter((x) => x[1] && x[1].error).map((x) => x[0] + ': ' + x[1].error);
+    return errs;
   }
 
   /* ================= router ================= */

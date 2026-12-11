@@ -48,15 +48,18 @@
   /* ---------- departments & permissions (shared mode only; local mode = everything allowed) ---------- */
   QI.DEPTS = [
     { id: 'planning', name: 'Planning', stages: [], create: ['job', 'casting'], about: 'Creates work orders and castings' },
-    { id: 'sand', name: 'Moulding & sand lab', stages: [1, 2], create: ['log'], link: ['log'], about: 'Moulding: sand plant, sand tests, mould & core' },
-    { id: 'melt', name: 'Melting & pouring', stages: [3], create: ['heat'], link: ['heat'], about: 'Charge, melt log, ladle chemistry, pouring, shake-out' },
-    { id: 'fettle', name: 'Fettling & heat treatment', stages: [4, 5], about: 'Fettling, normalising, quenching, tempering' },
-    { id: 'lab', name: 'Mechanical test lab', stages: [6], about: 'Tensile and impact tests' },
-    { id: 'qa', name: 'Quality assurance & final inspection', stages: [1, 2, 3, 4, 5, 6, 7], all: true, about: 'Finished casting, release, rejection, NCR closure, everything else' },
-    { id: 'qcm', name: 'QC Manager', stages: [1, 2, 3, 4, 5, 6, 7], all: true, approver: 'qc', about: 'Second approval on every stage, plus release / reject / NCR closure' },
+    { id: 'pattern', name: 'Pattern shop', stages: [1], about: 'Pattern & core box making' },
+    { id: 'sand', name: 'Moulding & sand lab', stages: [2, 3], create: ['log'], link: ['log'], about: 'Sand preparation, calibration, mix tests, mould & core' },
+    { id: 'melt', name: 'Melting & pouring', stages: [4], create: ['heat'], link: ['heat'], about: 'Charge, melt log, chemistry, tapping, pouring, shake-out' },
+    { id: 'fettle', name: 'Fettling & heat treatment', stages: [5, 6], about: 'Shot blasting, fettling, normalising, quenching, tempering' },
+    { id: 'lab', name: 'Mechanical test & NDT lab', stages: [7, 8], about: 'Tensile, impact, hardness, microstructure, NDT' },
+    { id: 'mach', name: 'Machining', stages: [9], about: 'After-machining dimensions' },
+    { id: 'qa', name: 'Quality assurance & final inspection', stages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], all: true, about: 'Final inspection & packing, release, rejection, NCR closure, everything else' },
+    { id: 'qcm', name: 'QC Manager', stages: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], all: true, approver: 'qc', about: 'Second approval on every stage, plus release / reject / NCR closure' },
     { id: 'head', name: 'Factory Incharge', stages: [], approver: 'head', extra: ['release', 'reject'], about: 'Final approval on every stage' },
     { id: 'mgmt', name: 'Management (view only)', stages: [], about: 'Dashboards and reports' },
   ];
+
 
   /* named positions with editable names (Settings -> People & roles) */
   QI.ROSTER_ROLES = [['qcm', 'QC Manager'], ['head', 'Factory Incharge'], ['qi1', 'QC Inspector 1'], ['qi2', 'QC Inspector 2'], ['qi3', 'QC Inspector 3'], ['qi4', 'QC Inspector 4'], ['qi5', 'QC Inspector 5']];
@@ -275,7 +278,7 @@
   QI.jobCastings = (no) => S.castings.filter((c) => c.jobNo === no);
 
   QI.ownerOf = (c, scope) => scope === 'job' ? c.jobNo : scope === 'log' ? c.logId : scope === 'heat' ? c.heatNo : c.id;
-  const dflt = { '7.2': false, '7.3': false };
+  const dflt = { '8.4': false, '9.1': false };
   QI.defaultApplic = () => { const o = {}; Object.keys(QI.steps).forEach((id) => { if (QI.steps[id].optional) o[id] = dflt[id] !== undefined ? dflt[id] : true; }); return o; };
   QI.required = (job, check) => {
     const sp = QI.steps[check.step];
