@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -236,6 +236,21 @@
     var tb = h('tbody');
     rows.forEach(function (r) { var row = h('tr', r[0] === 'pbt' ? 'tot' : ''); row.appendChild(h('td', '', r[1])); ms.forEach(function (m) { row.appendChild(h('td', Ls[m][r[0]] < -0.005 ? 'neg' : '', fmt(Ls[m][r[0]]))); }); row.appendChild(h('td', T[r[0]] < -0.005 ? 'neg' : '', fmt(T[r[0]]))); tb.appendChild(row); });
     t.appendChild(tb); tw.appendChild(t); card.appendChild(tw); v.appendChild(card);
+    var pc = card2('Fixed costs and contribution', 'Each month, the year total and the annual run-rate');
+    pc._p.appendChild(sel2('yr-basis', 'Show against', [['m', '% of each month\'s net sales'], ['a', '% of the year\'s total net sales (months add up)'], ['r', 'Rs. lakh with annual run-rate']], state.yb, function (x) { state.yb = x; }, renderYr));
+    var PR = [['net', 'Net sales', 1], ['nvc', 'Variable costs'], ['contr', 'Contribution', 1], ['adm', 'Administrative expenses'], ['rep', 'Repair and maintenance'], ['omo', 'Other manufacturing overhead'], ['sal', 'Salary and wages'], ['powf', 'Power and fuel (fixed)'], ['sell', 'Selling expenses'], ['tfc', 'Total fixed costs', 1], ['npo', 'Operating profit', 1], ['stor', 'Storage income'], ['pbt', 'PBT', 1]];
+    var ptw = h('div', 'tw'), pt = h('table'), pth = h('thead'), ptr = h('tr'); ptr.appendChild(h('th', '', 'Line')); ms.forEach(function (m) { ptr.appendChild(h('th', '', SHORT[m - 1])); }); ptr.appendChild(h('th', '', state.yb === 'r' ? 'Total' : 'Year')); if (state.yb === 'r') ptr.appendChild(h('th', '', 'Annual*')); pth.appendChild(ptr); pt.appendChild(pth); var ptb = h('tbody');
+    var fac = 12 / ms.length, fp1 = function (x, base) { return base ? (x / base * 100).toFixed(1) + '%' : 'n/a'; };
+    PR.forEach(function (r) {
+      var row = h('tr', r[2] ? 'tot' : ''); row.appendChild(h('td', '', r[1]));
+      ms.forEach(function (m) { var x = Ls[m][r[0]], c; if (state.yb === 'r') { c = h('td', x < -0.005 ? 'neg' : '', fmt(x)); } else { var base = state.yb === 'a' ? T.net : Ls[m].net; c = h('td', x < -0.005 ? 'neg' : '', fp1(x, base)); } row.appendChild(c); });
+      var tv = T[r[0]]; row.appendChild(h('td', tv < -0.005 ? 'neg' : '', state.yb === 'r' ? fmt(tv) : fp1(tv, T.net)));
+      if (state.yb === 'r') row.appendChild(h('td', tv < -0.005 ? 'neg' : '', fmt(tv * fac)));
+      ptb.appendChild(row);
+    });
+    pt.appendChild(ptb); ptw.appendChild(pt); pc._p.appendChild(ptw);
+    pc._p.appendChild(h('p', 'note', state.yb === 'm' ? 'Each figure is a percentage of that month\'s own net sales. The Year column is the whole period against its total sales.' : state.yb === 'a' ? 'Each month\'s amount as a percentage of the total net sales for all ' + ms.length + ' months entered, so the months add up to the Year column.' : '* Annual run-rate: the ' + ms.length + ' months entered, scaled by 12/' + ms.length + '. It ignores seasonality.'));
+    v.appendChild(pc);
     var bc = h('div', 'card'); var bh = h('div', 'hd'); bh.appendChild(h('h2', '', 'PBT by month')); bh.style.cursor = 'default'; bc.appendChild(bh);
     var pad = h('div', 'pad'); var w = Math.max(260, Math.min(600, window.innerWidth - 64)), hgt = 170, svgNS = 'http://www.w3.org/2000/svg';
     var vals = ms.map(function (m) { return Ls[m].pbt; }), lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max(0, Math.max.apply(null, vals)) || 1;
