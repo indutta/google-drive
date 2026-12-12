@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -502,12 +502,93 @@
     }
   }
 
+  /* ---------- growth: nominal and real ---------- */
+  var GYEARS = ['2020-21', '2021-22', '2022-23', '2023-24', '2024-25', '2025-26', '2026-27'];
+  var INFL_DEF = { '2021-22': 13.0, '2022-23': 9.4, '2023-24': -0.7, '2024-25': 2.3, '2025-26': 0.3, '2026-27': 0 };
+  function inflOf(y) { var x = state.gi && state.gi[y]; return x !== undefined && x !== '' && !isNaN(+x) ? +x : (INFL_DEF[y] || 0); }
+  function priceIdx() { var P = {}, prev = 100; GYEARS.forEach(function (y, i) { P[y] = i === 0 ? 100 : prev * (1 + inflOf(y) / 100); prev = P[y]; }); return P; }
+  function fyIdx(f) { var n = +f.slice(2); return GYEARS.indexOf((n - 1) + '-' + String(n).slice(2)); }
+  function gSeries() {
+    var fl = fyList().filter(fyHasEntries), cur = fl.length ? fl[fl.length - 1] : null, S = [], i;
+    var pdf = function (id, label, arr, curv) { var o = { id: id, label: label, vol: false, v: {}, part: {} }; COST.fy.forEach(function (f, k) { var yi = fyIdx(f); if (yi >= 0 && arr[k] !== null && arr[k] !== undefined) o.v[GYEARS[yi]] = arr[k]; }); if (cur && curv !== null) { o.v[cur] = curv; o.part[cur] = true; } S.push(o); };
+    var T = null, n = 0, fac = 1;
+    if (cur) { T = {}; ['mat', 'stk', 'sal', 'powv', 'powf', 'job', 'rep', 'net', 'stor', 'pbt'].forEach(function (k) { T[k] = 0; }); for (var m = 1; m <= 12; m++) { if (hasMonth(cur, m)) { var L = calc(m, cur); for (var k in T) T[k] += L[k]; n++; } } fac = n ? 12 / n : 1; if (!n) T = null; }
+    var A = function (x) { return T ? x * fac : null; };
+    if (COST) {
+      var rowAmt = function (k) { var r = COST.rows.filter(function (x) { return x.k === k; })[0]; return r && r.amt ? r.amt : null; };
+      pdf('rev', 'Revenue (financial_data PDF)', COST.revenue, T ? A(T.net + T.stor) : null);
+      [['rm', T ? A(T.mat + T.stk) : null], ['emp', T ? A(T.sal) : null], ['power', T ? A(T.powv + T.powf) : null], ['job', T ? A(T.job) : null], ['rmaint', T ? A(T.rep) : null], ['labour', T ? A(T.sal + T.job) : null], ['contrib', T ? A(T.net - (T.mat + T.stk) - (T.powv + T.powf)) : null], ['net', T ? A(T.pbt) : null]].forEach(function (p) { var r = COST.rows.filter(function (x) { return x.k === p[0]; })[0], a = rowAmt(p[0]); if (r && a) pdf(p[0], r.label + (p[0] === 'net' ? ' (net profit)' : ''), a, p[1]); });
+    }
+    MEASURES.forEach(function (ms) {
+      var k = ms[0]; if (k === 'contribution') return; var vol = k === 'production' || k === 'despatch' || k === 'rejection';
+      var o = { id: 'h:' + k, label: ms[1], vol: vol, v: {}, part: {} };
+      Object.keys(HIST.years).forEach(function (y) { var yy = HIST.years[y]; if (yy && yy[k] && yy[k][10] !== null && yy[k][10] !== undefined) o.v[y] = yy[k][10]; });
+      if (cur) { var c = 0, tot = 0; for (var m2 = 1; m2 <= 12; m2++) if (hasMonth(cur, m2, k)) { tot += calc(m2, cur)[CURMAP[k]]; c++; } if (c) { o.v[cur] = tot * 12 / c; o.part[cur] = true; } }
+      if (Object.keys(o.v).length) S.push(o);
+    });
+    return { S: S, cur: cur, n: n };
+  }
+  function gcell(a, b) { if (a === null || a === undefined || b === null || b === undefined) return ['n/a', '']; if (b <= 0) return ['n/m', '']; var g = (a / b - 1) * 100; return [(g > 0 ? '+' : '') + g.toFixed(1) + '%', g < -0.05 ? 'neg' : '']; }
+  function renderGrowth(v) {
+    if (!COST && !HIST.years) { v.appendChild(h('div', 'card empty', 'No indicator data loaded.')); return; }
+    var G = gSeries(), P = priceIdx(), S = G.S, base = '2020-21';
+    var real = function (o, y) { var x = o.v[y]; return x === undefined ? null : (o.vol ? x : x / P[y] * 100); };
+    var nom = function (o, y) { var x = o.v[y]; return x === undefined ? null : x; };
+    var fc = h('section', 'card'), fp = h('div', 'pad'); fp.style.paddingTop = '14px'; fp.style.display = 'grid'; fp.style.gap = '.6rem';
+    fp.appendChild(sel2('g-ind', 'Key indicator', [['all', 'All indicators']].concat(S.map(function (o) { return [o.id, o.label]; })), state.gk, function (x) { state.gk = x; }, function () { renderData(); }));
+    var gy = GYEARS.slice(1); if (gy.indexOf(state.gy) < 0) state.gy = '2025-26';
+    fp.appendChild(sel2('g-year', 'Year compared', gy.map(function (y) { return [y, y + (y === G.cur ? ' (annualised, ' + G.n + ' months)' : '')]; }), state.gy, function (x) { state.gy = x; }, function () { renderData(); }));
+    fp.appendChild(h('p', 'note', 'Nominal growth is in current rupees. Real growth removes price inflation using the deflator below, so it is growth in volume terms. Base year is 2020-21. Volumes in MT are not deflated.'));
+    fc.appendChild(fp); v.appendChild(fc);
+    var y = state.gy, yi = GYEARS.indexOf(y), py = GYEARS[yi - 1];
+    var c1 = card2('Growth, ' + y, 'Over ' + py + ' and over the base year ' + base);
+    var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr');
+    ['Indicator', y + ' value', 'Nominal vs ' + py, 'Real vs ' + py, 'Nominal vs ' + base, 'Real vs ' + base].forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+    S.filter(function (o) { return state.gk === 'all' || o.id === state.gk; }).forEach(function (o) {
+      var row = h('tr'); if (state.gk === 'all') { row.style.cursor = 'pointer'; row.addEventListener('click', function () { state.gk = o.id; save(); renderData(); window.scrollTo(0, 0); }); }
+      row.appendChild(h('td', '', o.label + (o.vol ? ' (volume)' : ''))); var cur = nom(o, y); row.appendChild(h('td', '', cur === null ? 'n/a' : fmt(cur) + (o.part[y] ? '*' : '')));
+      [[nom(o, y), nom(o, py)], [real(o, y), real(o, py)], [nom(o, y), nom(o, base)], [real(o, y), real(o, base)]].forEach(function (pr) { var c = gcell(pr[0], pr[1]); row.appendChild(h('td', c[1], c[0])); });
+      tb.appendChild(row);
+    });
+    t.appendChild(tb); tw.appendChild(t); c1._p.appendChild(tw);
+    c1._p.appendChild(h('p', 'note', 'n/a: no figure for one of the years (the published key figures start in 2023-24; cost lines from the PDF start in 2020-21). n/m: not meaningful because the comparison year is zero or a loss.' + (y === G.cur ? ' * ' + y + ' is annualised from the ' + G.n + ' months entered (scaled by 12/' + G.n + ').' : '')));
+    v.appendChild(c1);
+
+    if (state.gk !== 'all') {
+      var o = S.filter(function (x) { return x.id === state.gk; })[0];
+      if (o) {
+        var yrs = GYEARS.filter(function (z) { return o.v[z] !== undefined; });
+        var c2 = card2(o.label, 'Year by year: nominal and real growth'); var tw2 = h('div', 'tw'), t2 = h('table'), th2 = h('thead'), tr2 = h('tr');
+        ['Year', 'Value', o.vol ? 'Volume' : 'In ' + base + ' prices', 'Nominal YoY', 'Real YoY', 'Nominal vs ' + base, 'Real vs ' + base].forEach(function (x) { tr2.appendChild(h('th', '', x)); }); th2.appendChild(tr2); t2.appendChild(th2); var tb2 = h('tbody');
+        yrs.forEach(function (z) { var zi = GYEARS.indexOf(z), pz = GYEARS[zi - 1], row = h('tr', z === y ? 'tot' : ''); row.appendChild(h('td', '', z + (o.part[z] ? '*' : ''))); row.appendChild(h('td', '', fmt(o.v[z]))); row.appendChild(h('td', '', fmt(real(o, z))));
+          [[nom(o, z), pz ? nom(o, pz) : null], [real(o, z), pz ? real(o, pz) : null], [nom(o, z), nom(o, base)], [real(o, z), real(o, base)]].forEach(function (pr, k) { var c = (k >= 2 && z === base) ? ['base', ''] : gcell(pr[0], pr[1]); row.appendChild(h('td', c[1], c[0])); }); tb2.appendChild(row); });
+        t2.appendChild(tb2); tw2.appendChild(t2); c2._p.appendChild(tw2);
+        var gy2 = yrs.filter(function (z) { var zi = GYEARS.indexOf(z); return zi > 0 && o.v[GYEARS[zi - 1]] !== undefined; });
+        if (gy2.length) {
+          var pc = function (a, b) { return b === null || a === null || b <= 0 ? null : (a / b - 1) * 100; };
+          var hb = h('div', 'chart'), bx = readoutBox(); c2._p.appendChild(legendY(null, [{ n: 'Nominal growth, % on previous year', c: 'var(--c1)' }, { n: 'Real growth', c: 'var(--c2)' }])); c2._p.appendChild(hb); c2._p.appendChild(bx);
+          gbars(hb, bx, gy2.map(function (z) { return z.slice(2); }), [{ n: 'Nominal', c: 'var(--c1)', v: gy2.map(function (z) { var pz = GYEARS[GYEARS.indexOf(z) - 1]; return pc(nom(o, z), nom(o, pz)); }) }, { n: 'Real', c: 'var(--c2)', v: gy2.map(function (z) { var pz = GYEARS[GYEARS.indexOf(z) - 1]; return pc(real(o, z), real(o, pz)); }) }]);
+        }
+        v.appendChild(c2);
+      }
+    }
+
+    var c3 = card2('Price deflator', 'Year-on-year inflation used to get real growth. Edit and tap away to update.');
+    var tw3 = h('div', 'tw'), t3 = h('table'), th3 = h('thead'), tr3 = h('tr'); ['Year', 'Inflation % (edit)', 'Price index (2020-21 = 100)'].forEach(function (x) { tr3.appendChild(h('th', '', x)); }); th3.appendChild(tr3); t3.appendChild(th3); var tb3 = h('tbody');
+    GYEARS.forEach(function (z) { var row = h('tr'); row.appendChild(h('td', '', z)); var td = h('td'); if (z === base) td.textContent = 'base'; else { var inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = String(inflOf(z)); inp.style.width = '5.5rem'; inp.setAttribute('aria-label', 'Inflation percent ' + z); inp.addEventListener('change', function () { var x = inp.value.replace(/[^0-9.\-]/g, ''); if (!state.gi) state.gi = {}; if (x === '' || isNaN(+x)) delete state.gi[z]; else state.gi[z] = x; save(); renderData(); }); td.appendChild(inp); } row.appendChild(td); row.appendChild(h('td', '', P[z].toFixed(1))); tb3.appendChild(row); });
+    t3.appendChild(tb3); tw3.appendChild(t3); c3._p.appendChild(tw3);
+    c3._p.appendChild(h('p', 'note', 'Placeholders: these are approximate annual-average WPI (all commodities) changes, entered from memory and public monthly releases, and 2026-27 is set to 0. Please replace them with the figures you prefer (for example a metal-castings or steel price index). Changing them updates every real figure.'));
+    var rb = h('button', 'btn alt', 'Reset to placeholders'); rb.type = 'button'; rb.addEventListener('click', function () { state.gi = {}; save(); renderData(); }); c3._p.appendChild(rb);
+    v.appendChild(c3);
+  }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
     var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
-    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
     vc.appendChild(vp); v.appendChild(vc);
     if (state.dv === 'items') { renderItems(v); return; }
+    if (state.dv === 'growth') { renderGrowth(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
