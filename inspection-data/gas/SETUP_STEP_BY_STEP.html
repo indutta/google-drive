@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inspection Data – set-up guide</title>
+<style>
+body{font:17px/1.55 system-ui,Segoe UI,Roboto,sans-serif;max-width:780px;margin:0 auto;padding:16px;color:#1b1b1b;background:#fafaf7}
+h1{font-size:1.6rem}h2{margin-top:2rem;padding:.5rem .8rem;background:#1f5fbf;color:#fff;border-radius:10px;font-size:1.2rem}
+.step{background:#fff;border:1px solid #ddd;border-radius:12px;padding:.8rem 1rem;margin:.7rem 0}
+.step b.n{display:inline-block;background:#1f5fbf;color:#fff;border-radius:50%;width:1.7rem;height:1.7rem;text-align:center;line-height:1.7rem;margin-right:.5rem}
+a{color:#1f5fbf;font-weight:600}code,.box{background:#eef1f7;border-radius:6px;padding:.1rem .4rem}
+.box{display:block;padding:.6rem .8rem;margin:.4rem 0;white-space:pre-wrap;word-break:break-all}
+.note{background:#fff6dd;border:1px solid #e8d18a;border-radius:10px;padding:.6rem .8rem;margin:.6rem 0}
+.ok{background:#e3f4ea;border:1px solid #9bd3b2;border-radius:10px;padding:.6rem .8rem;margin:.6rem 0}
+</style></head><body>
+<h1>Inspection Data – set-up guide (one time, about 15 minutes)</h1>
+<p>Do this on a <b>computer</b> (laptop or desktop) using the <b>company Google account</b> (Gmail). At the end you get one link that every Android phone can open – <b>no Claude account, no sign-in</b>.</p>
+
+<div class="note"><b>You need 2 files</b> (they were sent to you in the chat): <code>app.html</code> and <code>Code.gs</code>. Save them to your computer first (Downloads folder is fine).</div>
+
+<h2>Part 1 – Create the sheet that stores everyone's entries</h2>
+<div class="step"><b class="n">1</b>Open this link and sign in: <a href="https://sheets.new" target="_blank">https://sheets.new</a> – a blank Google Sheet opens.</div>
+<div class="step"><b class="n">2</b>Click the title at the top-left ("Untitled spreadsheet") and type: <code>Inspection Data</code> then press Enter.</div>
+
+<h2>Part 2 – Add the program (Code.gs)</h2>
+<div class="step"><b class="n">3</b>In the sheet's top menu click <b>Extensions</b> → <b>Apps Script</b>. A new tab opens with some sample code.</div>
+<div class="step"><b class="n">4</b>Click inside the code box, press <code>Ctrl + A</code> (select all) and press <code>Delete</code>.</div>
+<div class="step"><b class="n">5</b>Open the file <code>Code.gs</code> from your computer with Notepad (right-click → Open with → Notepad). Press <code>Ctrl + A</code>, then <code>Ctrl + C</code> (copy).</div>
+<div class="step"><b class="n">6</b>Go back to the Apps Script tab, click in the code box and press <code>Ctrl + V</code> (paste). Click the <b>disk icon 💾</b> (Save). If it asks for a project name, type <code>Inspection Data</code>.</div>
+
+<h2>Part 3 – Put the app file in Google Drive</h2>
+<div class="step"><b class="n">7</b>Open <a href="https://drive.google.com" target="_blank">https://drive.google.com</a> (new tab). Click <b>+ New</b> → <b>File upload</b> → choose <code>app.html</code> from your computer.</div>
+<div class="step"><b class="n">8</b>When it has uploaded, <b>right-click</b> the file <code>app.html</code> in Drive → <b>Share</b> → <b>Copy link</b>. (Keep sharing as "Restricted" – that is fine.)</div>
+<div class="step"><b class="n">9</b>Paste the link somewhere you can see it, for example into a new Notepad. It looks like:<span class="box">https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456789/view?usp=sharing</span>
+The part between <code>/d/</code> and <code>/view</code> is the <b>file ID</b> (in the example: <code>1AbCdEfGhIjKlMnOpQrStUvWxYz123456789</code>). Copy only that part.</div>
+
+<h2>Part 4 – Tell the program where the app file is</h2>
+<div class="step"><b class="n">10</b>Go back to the Apps Script tab. On line 6 you will see:<span class="box">var APP_FILE_ID = '';</span>Paste the file ID <b>between the two quote marks</b>, so it looks like:<span class="box">var APP_FILE_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz123456789';</span>Click the <b>disk icon 💾</b> to save.</div>
+
+<h2>Part 5 – Publish it as a link</h2>
+<div class="step"><b class="n">11</b>Top-right of Apps Script click the blue <b>Deploy</b> button → <b>New deployment</b>.</div>
+<div class="step"><b class="n">12</b>Click the <b>gear ⚙ icon</b> next to "Select type" → choose <b>Web app</b>.</div>
+<div class="step"><b class="n">13</b>Fill in exactly:<br>• Description: <code>Inspection Data</code><br>• Execute as: <b>Me</b><br>• Who has access: <b>Anyone</b><br>Then click <b>Deploy</b>.</div>
+<div class="step"><b class="n">14</b>Google asks you to <b>Authorize access</b>. Click it → choose your company account → if you see "Google hasn't verified this app" click <b>Advanced</b> → <b>Go to Inspection Data (unsafe)</b> → <b>Allow</b>. <i>(This is your own program, so it is safe. The warning appears for every new script.)</i></div>
+<div class="step"><b class="n">15</b>A box shows <b>Web app URL</b> – click <b>Copy</b>. It starts with <code>https://script.google.com/macros/s/</code>. <b>This is the link for everyone.</b></div>
+
+<h2>Part 6 – Test it (2 minutes)</h2>
+<div class="step"><b class="n">16</b>Paste the link into Chrome on your phone. You should see the app and "● Shared · live". Choose your position/name and department.</div>
+<div class="step"><b class="n">17</b>Optional – load the sample knuckle data: <b>More → Settings → Enter Sona knuckle data</b> (use the QA or QC Manager position).</div>
+<div class="step"><b class="n">18</b>Open the same link on a second phone – it should show the same data within about 15 seconds.</div>
+<div class="ok"><b>Success:</b> the link works on both phones. Share it (Part 7).</div>
+
+<h2>Part 7 – Share on WhatsApp</h2>
+<span class="box">*Datre – Inspection Data app*
+
+Open this link in Chrome on your phone (no Claude account needed):
+PASTE-THE-LINK-HERE
+
+First time only: choose your position (QC Manager, Factory Incharge, QC Inspector 1–5) or type your name, and pick your department.
+
+How to use: tap ✍️ Enter → choose your department → pick the heat / shift → fill each check → Save &amp; next.
+Tip: Chrome menu (⋮) → Add to Home screen.</span>
+
+<h2>Later: updating the app (2 minutes)</h2>
+<div class="step">When you receive a new <code>app.html</code>: open <a href="https://drive.google.com" target="_blank">Drive</a> → right-click the existing <code>app.html</code> → <b>Manage versions</b> → <b>Upload new version</b> → choose the new file. The link stays the same. Everyone gets the update the next time they open the link. Records are in the Google Sheet and are not lost.</div>
+
+<h2>If something goes wrong</h2>
+<div class="step"><b>The page is blank or says "file not found":</b> the file ID in line 6 is wrong or missing the quote marks. Re-do step 9–10.</div>
+<div class="step"><b>"You need access":</b> in step 13 "Who has access" must be <b>Anyone</b> (not "Anyone with Google account"). Click Deploy → Manage deployments → ✏ edit → set to Anyone → Deploy.</div>
+<div class="step"><b>After changing line 6 nothing changes:</b> click Deploy → Manage deployments → ✏ edit → Version: <b>New version</b> → Deploy.</div>
+<div class="step"><b>Still stuck:</b> send a screenshot of the screen to the person who gave you this guide.</div>
+</body></html>
