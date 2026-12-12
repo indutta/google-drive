@@ -425,7 +425,13 @@
     var redraw = function () { itemsMore = false; renderData(); };
     var fc = h('section', 'card'), fp = h('div', 'pad'); fp.style.paddingTop = '14px'; fp.style.display = 'grid'; fp.style.gap = '.6rem';
     fp.appendChild(sel2('i-cust', 'Customer', custs.map(function (c) { return [c, c]; }), state.ic, function (x) { state.ic = x; state.ii = ''; }, redraw));
-    fp.appendChild(sel2('i-item', 'Item (' + items.length + ' items)', [['', 'All items']].concat(items.map(function (p) { return [p, p]; })), state.ii, function (x) { state.ii = x; }, redraw));
+    var ig = {}; rows.forEach(function (r) { var o = ig[r.c] || (ig[r.c] = {}); o[r.p] = (o[r.p] || 0) + (r.k || 0); });
+    var il = h('label', 'dd', 'Item, grouped by customer (' + items.length + ' for ' + state.ic + ')'), isel = document.createElement('select'); isel.id = 'i-item';
+    isel.appendChild(new Option('All items of ' + state.ic, ''));
+    custs.forEach(function (c) { var og = document.createElement('optgroup'); og.label = c; Object.keys(ig[c]).sort(function (x, y) { return ig[c][y] - ig[c][x]; }).forEach(function (p) { og.appendChild(new Option(p + '  (' + fmt(ig[c][p]) + ')', c + '||' + p)); }); isel.appendChild(og); });
+    isel.value = state.ii ? state.ic + '||' + state.ii : '';
+    isel.addEventListener('change', function () { var x = isel.value; if (!x) state.ii = ''; else { var i2 = x.indexOf('||'); state.ic = x.slice(0, i2); state.ii = x.slice(i2 + 2); } save(); redraw(); });
+    il.appendChild(isel); fp.appendChild(il); fp.appendChild(h('p', 'note', 'Item list shows total contribution (Rs. lakh, all years) in brackets. Pick any item: its customer is selected too.'));
     fp.appendChild(sel2('i-meas', 'Show', IMEAS, state.im, function (x) { state.im = x; }, redraw));
     fp.appendChild(sel2('i-per', 'Period', POPT, state.ip, function (x) { state.ip = x; }, redraw));
     var rb = h('button', 'btn alt', 'Reset'); rb.type = 'button'; rb.addEventListener('click', function () { state.ic = custs[0]; state.ii = ''; state.im = 'k'; state.ip = 'ytd'; save(); redraw(); }); fp.appendChild(rb);
