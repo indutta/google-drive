@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -396,8 +396,79 @@
   function card2(title, sub) { var c = h('section', 'card'); var hd = h('div', 'hd'); hd.style.cursor = 'default'; var l = h('div'); l.appendChild(h('h2', '', title)); if (sub) l.appendChild(h('div', 'sub', sub)); hd.appendChild(l); c.appendChild(hd); var p = h('div', 'pad'); c.appendChild(p); c._p = p; return c; }
   function pct1(a, b) { return b ? ((a - b) / Math.abs(b)) * 100 : null; }
 
+  var IMEAS = [['k', 'Contribution (Rs. lakh)'], ['t', 'Pouring (MT)'], ['ckg', 'Contribution (Rs per kg)'], ['l', 'Loss from rejections (Rs. lakh)'], ['sl', 'Sale price (Rs per kg)'], ['tv', 'Variable cost (Rs per kg)'], ['y', 'Yield (%)'], ['rn', 'Rejections (nos)']];
+  var itemsMore = false;
+  function iAgg(rows, m) {
+    if (!rows.length) return null;
+    var s1 = 0, t = 0, w = 0, i;
+    if (m === 'k' || m === 't' || m === 'l' || m === 'rn') { for (i = 0; i < rows.length; i++) s1 += rows[i][m] || 0; return s1; }
+    if (m === 'ckg') { var k = 0; for (i = 0; i < rows.length; i++) { k += rows[i].k || 0; t += rows[i].t || 0; } return t ? k * 100 / t : null; }
+    for (i = 0; i < rows.length; i++) { var q = rows[i][m]; if (q === null || q === undefined) continue; var wt = rows[i].t || 0; s1 += q * wt; w += wt; }
+    return w ? s1 / w : null;
+  }
+  function renderItems(v) {
+    var rows = HIST.contrib; if (!rows.length) { v.appendChild(h('div', 'card empty', 'No cost-sheet data loaded.')); return; }
+    var fyc = Array.from(new Set(rows.map(function (r) { return r.f; }))).sort(), last = fyc[fyc.length - 1], lastM = 0;
+    rows.forEach(function (r) { if (r.f === last && r.m > lastM) lastM = r.m; });
+    var totC = {}; rows.forEach(function (r) { totC[r.c] = (totC[r.c] || 0) + (r.k || 0); });
+    var custs = Object.keys(totC).sort(function (a, b) { return totC[b] - totC[a]; });
+    if (custs.indexOf(state.ic) < 0) { state.ic = custs[0]; state.ii = ''; }
+    var mm = IMEAS.map(function (x) { return x[0]; }); if (mm.indexOf(state.im) < 0) state.im = 'k';
+    var ytdN = MONTHS[lastM - 1] ? 'Apr to ' + MONTHS[lastM - 1] + ', every year' : 'Same months, every year';
+    var POPT = [['ytd', ytdN]].concat(PERIODS);
+    if (!POPT.some(function (p) { return p[0] === state.ip; })) state.ip = 'ytd';
+    var months = state.ip === 'ytd' ? pMonths('fy').filter(function (m) { return m <= lastM; }) : pMonths(state.ip);
+    var cr = rows.filter(function (r) { return r.c === state.ic && months.indexOf(r.m) >= 0; });
+    var itemTot = {}; rows.forEach(function (r) { if (r.c === state.ic) itemTot[r.p] = (itemTot[r.p] || 0) + (r.k || 0); });
+    var items = Object.keys(itemTot).sort(function (a, b) { return itemTot[b] - itemTot[a]; });
+    if (state.ii && items.indexOf(state.ii) < 0) state.ii = '';
+    var redraw = function () { itemsMore = false; renderData(); };
+    var fc = h('section', 'card'), fp = h('div', 'pad'); fp.style.paddingTop = '14px'; fp.style.display = 'grid'; fp.style.gap = '.6rem';
+    fp.appendChild(sel2('i-cust', 'Customer', custs.map(function (c) { return [c, c]; }), state.ic, function (x) { state.ic = x; state.ii = ''; }, redraw));
+    fp.appendChild(sel2('i-item', 'Item (' + items.length + ' items)', [['', 'All items']].concat(items.map(function (p) { return [p, p]; })), state.ii, function (x) { state.ii = x; }, redraw));
+    fp.appendChild(sel2('i-meas', 'Show', IMEAS, state.im, function (x) { state.im = x; }, redraw));
+    fp.appendChild(sel2('i-per', 'Period', POPT, state.ip, function (x) { state.ip = x; }, redraw));
+    var rb = h('button', 'btn alt', 'Reset'); rb.type = 'button'; rb.addEventListener('click', function () { state.ic = custs[0]; state.ii = ''; state.im = 'k'; state.ip = 'ytd'; save(); redraw(); }); fp.appendChild(rb);
+    fc.appendChild(fp); v.appendChild(fc);
+
+    var mname = IMEAS.filter(function (x) { return x[0] === state.im; })[0][1], pname = POPT.filter(function (p) { return p[0] === state.ip; })[0][1];
+    var part = months.some(function (m) { return m > lastM; });
+    var sel = state.ii ? state.ic + ', ' + state.ii : state.ic + ', all items';
+    var yv = function (y, item, meas) { return iAgg(cr.filter(function (r) { return r.f === y && (!item || r.p === item); }), meas || state.im); };
+    var catl = fyc.map(function (y) { return y === last && part ? y + '*' : y; });
+
+    var c1 = card2(mname + ' by year', sel + ', ' + pname); var hb = h('div', 'chart'), bx = readoutBox(); c1._p.appendChild(hb); c1._p.appendChild(bx); v.appendChild(c1);
+    gbars(hb, bx, catl, [{ n: state.ii || state.ic, c: 'var(--c1)', v: fyc.map(function (y) { return yv(y, state.ii); }) }]);
+    if (part) c1._p.appendChild(h('p', 'note', '* Part year: only the months entered so far.'));
+
+    var c2 = card2('Items by year', state.ic + ', ' + mname + ', ' + pname + '. Tap a row to pick that item.');
+    var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); tr.appendChild(h('th', '', 'Item')); catl.forEach(function (y) { tr.appendChild(h('th', '', y)); }); th.appendChild(tr); t.appendChild(th);
+    var tb = h('tbody'), act = items.filter(function (p) { return cr.some(function (r) { return r.p === p; }); }), lim = itemsMore ? act.length : 20;
+    var trow = h('tr', 'tot'); trow.appendChild(h('td', '', 'All items')); fyc.forEach(function (y) { var q = yv(y, ''); trow.appendChild(h('td', q !== null && q < -0.005 ? 'neg' : '', q === null ? '-' : fmt(q))); }); tb.appendChild(trow);
+    act.slice(0, lim).forEach(function (p) {
+      var row = h('tr', p === state.ii ? 'tot' : ''); row.style.cursor = 'pointer'; row.appendChild(h('td', '', p));
+      fyc.forEach(function (y) { var q = yv(y, p); row.appendChild(h('td', q !== null && q < -0.005 ? 'neg' : '', q === null ? '-' : fmt(q))); });
+      row.addEventListener('click', function () { state.ii = p === state.ii ? '' : p; save(); itemsMore = false; renderData(); window.scrollTo(0, 0); });
+      tb.appendChild(row);
+    });
+    t.appendChild(tb); tw.appendChild(t); c2._p.appendChild(tw);
+    if (act.length > lim) { var mb = h('button', 'btn alt', 'Show all ' + act.length + ' items'); mb.type = 'button'; mb.addEventListener('click', function () { itemsMore = true; renderData(); }); c2._p.appendChild(mb); }
+    if (!act.length) c2._p.appendChild(h('p', 'note', 'No items for this customer in the chosen period.'));
+    v.appendChild(c2);
+
+    if (state.ii) {
+      var c3 = card2(state.ii, state.ic + ', all figures by year, ' + pname); var tw3 = h('div', 'tw'), t3 = h('table'), th3 = h('thead'), tr3 = h('tr'); tr3.appendChild(h('th', '', 'Figure')); catl.forEach(function (y) { tr3.appendChild(h('th', '', y)); }); th3.appendChild(tr3); t3.appendChild(th3); var tb3 = h('tbody');
+      IMEAS.forEach(function (m) { var row = h('tr', m[0] === state.im ? 'tot' : ''); row.appendChild(h('td', '', m[1])); fyc.forEach(function (y) { var q = yv(y, state.ii, m[0]); row.appendChild(h('td', q !== null && q < -0.005 ? 'neg' : '', q === null ? '-' : fmt(q))); }); tb3.appendChild(row); });
+      t3.appendChild(tb3); tw3.appendChild(t3); c3._p.appendChild(tw3); v.appendChild(c3);
+    }
+  }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
+    var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vc.appendChild(vp); v.appendChild(vc);
+    if (state.dv === 'items') { renderItems(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
