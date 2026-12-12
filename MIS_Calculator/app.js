@@ -319,14 +319,17 @@
   var HIDX = { fy: 10, q1: 3, q2: 7, q3: 8, q4: 9, m1: 0, m2: 1, m3: 2, m4: 4, m5: 5, m6: 6 };
   function pMonths(p) { if (p === 'fy') return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; if (p.charAt(0) === 'q') { var q = +p.slice(1); return [q * 3 - 2, q * 3 - 1, q * 3]; } return [+p.slice(1)]; }
   function mval(fy, meas, p) {
-    if (fyHasEntries(fy)) { var tot = 0, n = 0; pMonths(p).forEach(function (m) { var d = (state.data[fy] || {})[m]; if (d && hasData(d)) { tot += calc(m, fy)[CURMAP[meas]]; n++; } }); return n ? tot : null; }
-    var y = HIST.years[fy]; if (!y || !y[meas]) return null; var i = HIDX[p]; var v = i === undefined ? null : y[meas][i]; return v === undefined ? null : v;
+    if (fyHasEntries(fy)) { var tot = 0, n = 0; pMonths(p).forEach(function (m) { if (hasMonth(fy, m, meas)) { tot += calc(m, fy)[CURMAP[meas]]; n++; } }); return n ? tot : null; }
+    var y = HIST.years[fy]; if (!y || !y[meas]) return null; var i = HIDX[p]; var v = i === undefined ? null : y[meas][i]; if (i === undefined) { var mm = /^m(\d+)$/.exec(p); if (mm && y.x && y.x[meas] && y.x[meas][mm[1]] !== undefined) v = y.x[meas][mm[1]]; } return v === undefined ? null : v;
   }
-  function hasMonth(fy, m) { var d = (state.data[fy] || {})[m]; return !!(d && hasData(d)); }
-  function partialFY(fy, p) { return fyHasEntries(fy) && pMonths(p).some(function (m) { return !hasMonth(fy, m); }); }
+  var STATIN = { production: 'prod', despatch: 'desp', rejection: 'rej', collections: 'coll' };
+  function hasMonth(fy, m, meas) { var d = (state.data[fy] || {})[m]; return !!(d && hasData(d) && (!meas || !STATIN[meas] || has(d[STATIN[meas]]))); }
+  function partialFY(fy, p, meas) { return fyHasEntries(fy) && pMonths(p).some(function (m) { return !hasMonth(fy, m, meas); }); }
   function lfl(fy, prevFy, meas, p) {
-    if (!partialFY(fy, p)) return { prev: mval(prevFy, meas, p), label: prevFy };
-    var cov = pMonths(p).filter(function (m) { return hasMonth(fy, m); }), qs = [];
+    if (!partialFY(fy, p, meas)) return { prev: mval(prevFy, meas, p), label: prevFy };
+    var cov = pMonths(p).filter(function (m) { return hasMonth(fy, m, meas); }), qs = [];
+    var mt = 0, mok = cov.length > 0; cov.forEach(function (m) { var x = mval(prevFy, meas, 'm' + m); if (x === null) mok = false; else mt += x; });
+    if (mok) return { prev: mt, label: prevFy + ' same months' };
     for (var q = 1; q <= 4; q++) { var qm = [q * 3 - 2, q * 3 - 1, q * 3]; if (qm.every(function (m) { return cov.indexOf(m) >= 0; })) qs.push(q); }
     var inQ = cov.every(function (m) { return qs.indexOf(Math.ceil(m / 3)) >= 0; });
     if (!qs.length || !inQ) return { prev: null, label: prevFy };
@@ -405,16 +408,16 @@
     var mname = MEASURES.filter(function (m) { return m[0] === state.dm; })[0][1], pname = PERIODS.filter(function (p) { return p[0] === state.dp; })[0][1];
     var focus = state.dy === 'all' ? fys[fys.length - 1] : state.dy, fi = fys.indexOf(focus), prevFy = fi > 0 ? fys[fi - 1] : null;
     var cur = mval(focus, state.dm, state.dp), pv = prevFy ? lfl(focus, prevFy, state.dm, state.dp) : { prev: null, label: '' }, prv = pv.prev;
-    var k = h('div', 'kpis'); var kc = h('div', 'kpi wide'); kc.appendChild(h('div', 'l', mname + ', ' + pname + ', ' + focus + (partialFY(focus, state.dp) ? ' (months entered so far)' : '')));
+    var k = h('div', 'kpis'); var kc = h('div', 'kpi wide'); kc.appendChild(h('div', 'l', mname + ', ' + pname + ', ' + focus + (partialFY(focus, state.dp, state.dm) ? ' (months entered so far)' : '')));
     kc.appendChild(h('div', 'v' + (cur !== null && cur < -0.005 ? ' neg' : ''), cur === null ? 'n/a' : fmt(cur)));
     var ch = cur !== null && prv !== null ? pct1(cur, prv) : null;
     kc.appendChild(h('div', 'n', ch === null ? (prevFy ? 'No figure for ' + prevFy : 'No earlier year') : (ch > 0 ? '+' : '') + ch.toFixed(1) + '% vs ' + pv.label + ' (' + fmt(prv) + ')')); k.appendChild(kc); v.appendChild(k);
 
     var shown = state.dy === 'all' ? fys : fys.filter(function (y) { return y === state.dy || y === prevFy; });
     var c1 = card2(mname + ' by year', pname); var hb = h('div', 'chart'); var bx = readoutBox(); c1._p.appendChild(hb); c1._p.appendChild(bx); v.appendChild(c1);
-    gbars(hb, bx, shown.map(function (y) { return partialFY(y, state.dp) ? y + '*' : y; }), [{ n: mname, c: 'var(--c1)', v: shown.map(function (y) { return mval(y, state.dm, state.dp); }) }]);
+    gbars(hb, bx, shown.map(function (y) { return partialFY(y, state.dp, state.dm) ? y + '*' : y; }), [{ n: mname, c: 'var(--c1)', v: shown.map(function (y) { return mval(y, state.dm, state.dp); }) }]);
 
-    if (shown.some(function (y) { return partialFY(y, state.dp); })) c1._p.appendChild(h('p', 'note', '* Part year: only the months entered so far.'));
+    if (shown.some(function (y) { return partialFY(y, state.dp, state.dm); })) c1._p.appendChild(h('p', 'note', '* Part year: only the months entered so far.'));
     var c2 = card2(mname + ' by quarter', 'Quarter totals for each year'); var yl = shown.map(function (y, i) { return { n: y, c: ycol(i, shown.length) }; }); c2._p.appendChild(legendY(null, yl));
     var hb2 = h('div', 'chart'), bx2 = readoutBox(); c2._p.appendChild(hb2); c2._p.appendChild(bx2); v.appendChild(c2);
     gbars(hb2, bx2, ['Q1', 'Q2', 'Q3', 'Q4'], shown.map(function (y, i) { return { n: y, c: ycol(i, shown.length), v: ['q1', 'q2', 'q3', 'q4'].map(function (q) { return mval(y, state.dm, q); }) }; }));
