@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -396,11 +396,13 @@
   function card2(title, sub) { var c = h('section', 'card'); var hd = h('div', 'hd'); hd.style.cursor = 'default'; var l = h('div'); l.appendChild(h('h2', '', title)); if (sub) l.appendChild(h('div', 'sub', sub)); hd.appendChild(l); c.appendChild(hd); var p = h('div', 'pad'); c.appendChild(p); c._p = p; return c; }
   function pct1(a, b) { return b ? ((a - b) / Math.abs(b)) * 100 : null; }
 
-  var IMEAS = [['k', 'Contribution (Rs. lakh)'], ['t', 'Pouring (MT)'], ['ckg', 'Contribution (Rs per kg)'], ['l', 'Loss from rejections (Rs. lakh)'], ['sl', 'Sale price (Rs per kg)'], ['tv', 'Variable cost (Rs per kg)'], ['y', 'Yield (%)'], ['rn', 'Rejections (nos)']];
+  var PCOMP = [['ck', 'Contribution'], ['tm', 'Total material cost'], ['mr', 'Melting raw material'], ['rf', 'Melting refractories'], ['ml', 'Mould material'], ['ft', 'FTL material'], ['cp', 'Component'], ['ip', 'Inspection material'], ['sp', 'Special material'], ['pk', 'Packing and painting'], ['od', 'Other direct expenses'], ['lb', 'Labour'], ['pw', 'Power (variable)'], ['tv', 'Total variable cost']];
+  var IMEAS = [['k', 'Contribution (Rs. lakh)'], ['t', 'Pouring (MT)'], ['ckg', 'Contribution (Rs per kg)'], ['l', 'Loss from rejections (Rs. lakh)'], ['sl', 'Sale price (Rs per kg)'], ['tv', 'Variable cost (Rs per kg)'], ['y', 'Yield (%)'], ['rn', 'Rejections (nos)']].concat(PCOMP.map(function (c) { return ['p:' + c[0], c[1] + ' (% of sale price)']; }));
   var itemsMore = false;
   function iAgg(rows, m) {
     if (!rows.length) return null;
     var s1 = 0, t = 0, w = 0, i;
+    if (m.indexOf('p:') === 0) { var f = m.slice(2), a = 0, b = 0; for (i = 0; i < rows.length; i++) { var tt = rows[i].t || 0, x = rows[i][f]; if (x === null || x === undefined) continue; a += x * tt; b += (rows[i].sl || 0) * tt; } return b ? a / b * 100 : null; }
     if (m === 'k' || m === 't' || m === 'l' || m === 'rn') { for (i = 0; i < rows.length; i++) s1 += rows[i][m] || 0; return s1; }
     if (m === 'ckg') { var k = 0; for (i = 0; i < rows.length; i++) { k += rows[i].k || 0; t += rows[i].t || 0; } return t ? k * 100 / t : null; }
     for (i = 0; i < rows.length; i++) { var q = rows[i][m]; if (q === null || q === undefined) continue; var wt = rows[i].t || 0; s1 += q * wt; w += wt; }
@@ -461,6 +463,22 @@
     if (act.length > lim) { var mb = h('button', 'btn alt', 'Show all ' + act.length + ' items'); mb.type = 'button'; mb.addEventListener('click', function () { itemsMore = true; renderData(); }); c2._p.appendChild(mb); }
     if (!act.length) c2._p.appendChild(h('p', 'note', 'No items for this customer in the chosen period.'));
     v.appendChild(c2);
+
+    var yrs = fyc.filter(function (y) { return cr.some(function (r) { return r.f === y; }); }); if (!yrs.length) yrs = fyc;
+    if (yrs.indexOf(state.iy) < 0) state.iy = yrs[yrs.length - 1];
+    var c4 = card2('Cost check points by item, % of sale price', state.ic + ', ' + pname + '. All items, one year at a time. Tap a row to pick that item.');
+    c4._p.appendChild(sel2('i-yr', 'Year', yrs.map(function (y) { return [y, y]; }), state.iy, function (x) { state.iy = x; }, function () { renderData(); }));
+    var tw4 = h('div', 'tw'), t4 = h('table'), th4 = h('thead'), tr4 = h('tr'); tr4.appendChild(h('th', '', 'Item')); PCOMP.forEach(function (c) { tr4.appendChild(h('th', '', c[1])); }); th4.appendChild(tr4); t4.appendChild(th4); var tb4 = h('tbody');
+    var yrRows = cr.filter(function (r) { return r.f === state.iy; });
+    var pr = function (label, rws, cls, p) { var row = h('tr', cls); row.appendChild(h('td', '', label)); PCOMP.forEach(function (c) { var q = iAgg(rws, 'p:' + c[0]); row.appendChild(h('td', q !== null && q < -0.005 && c[0] === 'ck' ? 'neg' : '', q === null ? '-' : q.toFixed(1))); }); if (p) { row.style.cursor = 'pointer'; row.addEventListener('click', function () { state.ii = p === state.ii ? '' : p; save(); itemsMore = false; renderData(); window.scrollTo(0, 0); }); } tb4.appendChild(row); };
+    pr('All items', yrRows, 'tot');
+    var act4 = items.filter(function (p) { return yrRows.some(function (r) { return r.p === p; }); });
+    act4.slice(0, lim).forEach(function (p) { pr(p, yrRows.filter(function (r) { return r.p === p; }), p === state.ii ? 'tot' : '', p); });
+    t4.appendChild(tb4); tw4.appendChild(t4); c4._p.appendChild(tw4);
+    if (act4.length > lim) { var mb4 = h('button', 'btn alt', 'Show all ' + act4.length + ' items'); mb4.type = 'button'; mb4.addEventListener('click', function () { itemsMore = true; renderData(); }); c4._p.appendChild(mb4); }
+    if (!act4.length) c4._p.appendChild(h('p', 'note', 'No items for this customer in ' + state.iy + ' for the chosen period.'));
+    c4._p.appendChild(h('p', 'note', 'Each cost line is shown as a percentage of the effective sale price (weighted by tonnage). Contribution = sale price less total variable cost. The cost sheet has no job work, repair, admin or depreciation lines, so those check points cannot be split by item.'));
+    v.appendChild(c4);
 
     if (state.ii) {
       var c3 = card2(state.ii, state.ic + ', all figures by year, ' + pname); var tw3 = h('div', 'tw'), t3 = h('table'), th3 = h('thead'), tr3 = h('tr'); tr3.appendChild(h('th', '', 'Figure')); catl.forEach(function (y) { tr3.appendChild(h('th', '', y)); }); th3.appendChild(tr3); t3.appendChild(th3); var tb3 = h('tbody');
