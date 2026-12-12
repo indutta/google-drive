@@ -144,6 +144,46 @@ details.card>summary{cursor:pointer;display:flex;gap:.5rem;align-items:baseline;
 .nw{white-space:nowrap}
 .prod{margin:.4rem 0 .8rem;padding-left:.4rem;border-left:3px solid var(--line,#ddd)}
 
+/* ===== v8 comfort layer: bigger touch targets, calmer cards, guided entry ===== */
+body{font-size:16px;line-height:1.5}
+h2{font-size:1.5rem}
+.btn{min-height:46px;padding:.55rem 1.1rem;border-radius:12px;font-weight:600}
+.btn.sm{min-height:38px;padding:.35rem .8rem}
+.btn.big{min-height:54px;font-size:1.05rem;padding:.7rem 1.3rem;flex:1}
+input,select,textarea{min-height:46px;font-size:16px;border-radius:10px}
+textarea{min-height:90px}
+.card{border-radius:16px;padding:1.1rem;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.fab{display:none!important}
+.quick{display:flex;gap:.6rem;flex-wrap:wrap;margin:.2rem 0 1rem}
+.secgrid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.6rem 0}
+@media(min-width:760px){.secgrid{grid-template-columns:repeat(3,1fr)}}
+.seccard{display:flex;flex-direction:column;gap:.35rem;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1rem;color:var(--text);text-decoration:none;min-height:130px}
+.seccard:hover{text-decoration:none;border-color:var(--accent)}
+.seccard.mine{border:2px solid var(--accent);background:var(--infobg)}
+.seccard .si{font-size:1.9rem;line-height:1}.seccard b{font-size:1.05rem}.seccard em{font-size:.78rem;color:var(--info);font-style:normal}
+.back2{display:inline-block;margin-bottom:.3rem;font-weight:600}
+.pick{display:flex;align-items:center;gap:.6rem;padding:.9rem .4rem;border-top:1px solid var(--line);color:var(--text);text-decoration:none;min-height:56px}
+.pick:hover{text-decoration:none;background:var(--s2)}.pick b{flex:1;min-width:0;overflow-wrap:anywhere}.pick i{font-style:normal;font-size:1.5rem;color:var(--mut)}
+.stephd{margin-bottom:.8rem}.stephd h2{margin:.1rem 0}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:.6rem}
+.sd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--surface);padding:0;min-height:0;cursor:pointer}
+.sd.ok{background:var(--ok);border-color:var(--ok)}.sd.bad{background:var(--bad);border-color:var(--bad)}.sd.cur{box-shadow:0 0 0 3px var(--accent)}
+.stepcard h3{font-size:1.25rem;margin-bottom:.4rem}.stepno{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:700}
+.stepper .chkform{margin:.8rem 0 0;padding:1rem}.stepper [data-act="toggle"]{display:none}
+.stepper input[name="value"]{font-size:1.6rem;min-height:60px;text-align:center;font-weight:700}
+.stepper .radios{gap:.8rem}.stepper .radios label{flex:1;justify-content:center;min-height:56px;font-size:1.1rem;font-weight:700}
+.stepper .radios label:has(input:checked){background:var(--accent);color:#fff;border-color:var(--accent)}
+.stepper .chkform .row .btn.primary{min-height:56px;font-size:1.1rem;flex:1}
+.stepnav{display:flex;gap:.6rem;margin-top:.8rem}
+.stepdone h3{font-size:1.2rem}
+.nav a{padding:.5rem .2rem}.nav a span{font-size:.75rem}
+.top{padding:.5rem 1rem}.brand b{font-size:1.05rem}
+.tile{border-radius:16px}
+
+input[type=radio],input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--accent)}
+details.more{margin:.4rem 0}details.more>summary{cursor:pointer;color:var(--info);font-weight:600;padding:.4rem 0}
+.stepper .chkform>.row{position:sticky;bottom:72px;background:var(--s2);padding:.6rem 0;margin:0;z-index:5}
+
 </style>
 <header class="top">
   <div class="brandrow"><button id="back" class="back" hidden aria-label="Back">←</button><img id="logo" class="logo" alt="Datre" hidden><div class="brand"><b>Inspection Data</b> <span>Datre Corporation Limited</span></div></div>
@@ -2772,9 +2812,11 @@ window.DCL_LOGO = '';
     const acts = [...new Set([...(ch.actions || []).filter((x) => x !== 'Other'), ...QI.opts('action:' + ch.id)])];
     return `<form class="chkform" data-key="${esc(key)}" data-scope="${scope}" data-owner="${esc(owner)}" data-check="${ch.id}" onsubmit="return false">
       ${inner}
+      <details class="more"><summary>Reference, remarks &amp; action if Not OK</summary>
       <div class="grid2">${fld('Report / certificate / ref. no. (optional)', 'ref', '')}${combo('Remarks (optional)', 'remarks', 'remarks', '', QI.DEFAULTS.remarks, { blank: '– none –' })}</div>
       ${`<label class="f"><span>If Not OK – action / disposal</span><select name="action" data-combo>${acts.map((x, i) => `<option value="${esc(x)}" ${i === 0 ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__other">＋ Other (specify)…</option></select><input name="action__o" class="other" placeholder="Describe the action – saved for next time" hidden></label>
       <label class="f clsrow" hidden><span>This action means the casting is…</span><select name="actionCls"><option value="rework">Reworked / corrected (re-inspect)</option><option value="reject">Rejected / scrapped</option></select></label>`}
+      </details>
       <div class="preview" aria-live="polite"></div>
       <div class="row"><button type="button" class="btn primary" data-act="save-check" data-key="${esc(key)}">Save inspection result</button><button type="button" class="btn ghost" data-act="toggle" data-key="${esc(key)}">Cancel</button></div>
     </form>`;
@@ -2803,6 +2845,7 @@ window.DCL_LOGO = '';
     const ev = QI.evaluate(ch, readForm(f), { heat: f.dataset.scope === 'heat' ? QI.heat(f.dataset.owner) : null });
     const p = $('.preview', f);
     p.className = 'preview ' + (ev.error ? '' : ev.result);
+    const mo = f.querySelector('details.more'); if (mo && !ev.error && ev.result === 'nok') mo.open = true;
     p.textContent = ev.error ? '' : ev.result === 'ok' ? `✔ OK — ${ev.summary}` : `✖ NOT OK — ${ev.summary}. An NCR will be raised.`;
   }
   function saveCheck(key, confirmed) {
@@ -2825,6 +2868,7 @@ window.DCL_LOGO = '';
     const r = QI.record(scope, owner, check, input);
     if (r.error) { const p = $('.preview', f); p.className = 'preview err'; p.textContent = r.error; return; }
     delete ui.open[key];
+    if (ui.stepper && /^do\//.test(route)) ui.stepper.adv = true;
     render();
     if (r.ncr) toast(`${r.ncr.id} raised – ${ch.param}${r.rejected.length ? ` · ${r.rejected.length} casting(s) rejected` : ''}`, 'bad'); else toast('Saved – OK', 'ok');
   }
@@ -2914,6 +2958,7 @@ window.DCL_LOGO = '';
     const intro = st.jobs.length ? '' : `<div class="empty intro"><b>Welcome.</b><br>Start with <b>+ New entry → Work order</b>, add castings, then follow the flow: Moulding → Melting &amp; pouring → Fettling → Heat treatment → Mechanical tests → Finished casting.</div>`;
     const mine = QI.mode === 'shared' && dp && dp.stages.length && !dp.all ? SECTIONS().filter((x) => x.stages.some((t) => dp.stages.includes(t.no))) : [];
     return `<div class="hello"><div><h2>${GREET()}${name ? ', ' + esc(name.split(' ')[0]) : ''} 👋</h2><div class="muted">${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div></div>${intro}
+    <div class="quick"><a class="btn primary big" href="#/enter">✍️ Enter an inspection</a>${QI.can('create', 'job') ? '<button class="btn big" data-act="new-job">+ Work order</button>' : ''}${QI.can('create', 'heat') ? '<button class="btn big" data-act="new-heat">+ Heat</button>' : ''}</div>
     ${toApprove.length ? `<section class="card"><h3>Waiting for your approval <span class="badge warn">${toApprove.length}</span></h3>${toApprove.slice(0, 8).map((p) => `<div class="li">${link('/casting/' + (p.castings ? p.castings[0] : ''), (p.castings || [''])[0])} <span class="muted sm">Stage ${p.stageNo}</span></div>`).join('')}<a class="btn sm" href="#/approvals">All approvals</a></section>` : ''}
     ${mine.length ? `<section class="card"><h3>Your department</h3>${mine.map((x) => `<div class="li"><a href="#/flow/${encodeURIComponent(x.name)}"><b>${esc(x.name)}</b></a><span class="badge ${pendingOf(x) ? 'warn' : 'ok'}">${pendingOf(x)} to do</span></div>`).join('')}</section>` : ''}
     <div class="tiles">${tile('tracker', st.heats.length, 'Heats tracked')}${tile('castings', s.active, 'Castings in process')}${tile('approvals', s.awaiting, 'Awaiting approval', s.awaiting ? 'warn' : '')}${tile('ncr', s.openNcr, 'Open NCRs', s.openNcr ? 'warn' : 'ok')}${tile('castings', s.released, 'Released', 'ok')}</div>
@@ -2976,9 +3021,19 @@ window.DCL_LOGO = '';
       S().results[k].attempts.forEach((a) => out.push({ stage: ch.stageNo, scope, owner, id, param: ch.param, a })); });
     return out.sort((x, y) => x.stage - y.stage || x.id.localeCompare(y.id, undefined, { numeric: true }) || x.a.ts - y.a.ts); };
   const heatDate = (h) => h.date || (() => { const e = heatEntries(h.no); return e.length ? dkey(Math.min(...e.map((x) => x.a.ts))) : ''; })();
+  function heatCsv() {
+    const heats = S().heats.slice().sort((x, y) => (heatDate(x) || '').localeCompare(heatDate(y) || '') || x.no.localeCompare(y.no));
+    const cols = QI.allChecks().slice().sort((x, y) => x.stageNo - y.stageNo || x.id.localeCompare(y.id, undefined, { numeric: true }));
+    const cell = (h, c) => { const ow = heatOwners(h.no)[c.scope] || []; const v = ow.map((o) => { const a = QI.last(c.scope, o, c.id); return a ? (c.scope === 'heat' || ow.length === 1 ? '' : o + ': ') + (a.summary || a.result) + (a.result === 'ok' ? '' : ' (NOT OK)') : ''; }).filter(Boolean); return v.join(' | '); };
+    const used = cols.filter((c) => heats.some((h) => cell(h, c)));
+    const q = (s) => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+    const rows = [['Heat no', 'Date', 'Customer', 'Product'].concat(used.map((c) => `${c.id} ${c.param}${c.unit ? ' (' + c.unit + ')' : ''}`))];
+    heats.forEach((h) => { const cs = QI.heatCastings(h.no); const j = QI.job((cs[0] || {}).jobNo) || {}; rows.push([h.no, heatDate(h), j.customer || '', j.part || ''].concat(used.map((c) => cell(h, c)))); });
+    return '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n');
+  }
   V.tracker = () => {
     const hs = S().heats.slice().sort((a, b) => (heatDate(b) || '').localeCompare(heatDate(a) || '') || b.no.localeCompare(a.no));
-    return `<div class="hd"><div><h2>Tracker</h2><div class="muted sm">Every heat with its date and all test data recorded against the heat no.</div></div>${QI.can('create', 'heat') ? '<button class="btn primary" data-act="new-heat">+ New heat</button>' : ''}</div>
+    return `<div class="hd"><div><h2>Tracker</h2><div class="muted sm">Every heat with its date and all test data recorded against the heat no.</div></div><div class="row"><button class="btn" data-act="export-csv">⬇ Excel sheet</button>${QI.can('create', 'heat') ? '<button class="btn primary" data-act="new-heat">+ New heat</button>' : ''}</div></div>
     ${hs.length ? table(['Heat no.', 'Date', 'Castings', 'Flow progress', 'Entries'], hs.map((h) => { const n = heatEntries(h.no).length; return `<tr><td><a href="#/track/${encodeURIComponent(h.no)}"><b>${esc(h.no)}</b></a></td><td class="nw">${esc(heatDate(h) ? new Date(heatDate(h) + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' }) : '–')}</td><td>${QI.heatCastings(h.no).length}</td><td><span class="steps7">${QI.stages.map((st) => `<i class="s ${heatStageStatus(h.no, st)}" title="Stage ${st.no} ${esc(st.name)}"></i>`).join('')}</span></td><td>${n}</td></tr>`; })) : empty('No heats yet – add a heat to start tracking.')}`;
   };
   V.track = (no) => {
@@ -2992,7 +3047,64 @@ window.DCL_LOGO = '';
       return `<details class="card ht-d" ${rs.length ? 'open' : ''}><summary><b>Stage ${st.no} · ${esc(st.name)}</b> <span class="muted sm">${esc(st.section)}</span> ${stBadge(stt === 'progress' ? 'progress' : stt)}</summary>
         ${rs.length ? table(['Date', 'Record', 'Check', 'Result', 'Value', 'By'], rs.map((r) => `<tr><td class="sm">${esc(dkey(r.a.ts))}</td><td><a href="#${ownerHref(r)}">${esc(r.owner)}</a></td><td>${esc(r.id)} ${esc(r.param)}</td><td>${r.a.result === 'ok' ? badge('OK', 'ok') : badge('Not OK', 'bad')}</td><td>${esc(r.a.summary || '')}</td><td>${esc(r.a.by || '')}</td></tr>`)) : '<div class="muted sm pad">Not recorded' + (cur === 'all' ? ' yet' : ' on this date') + '.</div>'}</details>`; }).join('')}`;
   };
-  V.more = () => `<h2>More</h2><div class="menu">${[['approvals', '✅ Approvals'], ['jobs', '📋 Work orders'], ['heats', '🔥 Heats'], ['logs', '🧱 Sand shift logs'], ['ncr', '⚠️ NCRs'], ['plan', '📐 Inspection plan'], ['settings', '⚙️ Settings & backup']].map(([k, t]) => `<a class="menurow" href="#/${k}">${t}</a>`).join('')}</div>`;
+  /* ================= Enter: guided, step-by-step data entry ================= */
+  const APP_VERSION = '2026-12-12 · v8';
+  const SEC_ICON = { 'Pattern & core box': '📐', 'Moulding': '🧱', 'Melting & pouring': '🔥', 'Fettling': '🛠️', 'Heat treatment': '♨️', 'Mechanical tests': '🔬', 'Finished casting': '✅' };
+  const allOwners = (st) => owners(st);
+  V.enter = (arg) => {
+    const all = SECTIONS(); const sec = arg ? all.find((x) => x.name === decodeURIComponent(arg)) : null;
+    if (!sec) {
+      const dp = QI.dept(); const mine = dp && dp.stages.length && !dp.all ? all.filter((x) => x.stages.some((t) => dp.stages.includes(t.no))).map((x) => x.name) : [];
+      return `<div class="hd"><div><h2>What are you inspecting?</h2><div class="muted">Pick your department – then follow the steps.</div></div></div>
+      <div class="secgrid">${all.map((x) => { const n = pendingOf(x); return `<a class="seccard ${mine.includes(x.name) ? 'mine' : ''}" href="#/enter/${encodeURIComponent(x.name)}"><span class="si">${SEC_ICON[x.name] || '•'}</span><b>${esc(x.name)}</b><span class="badge ${n ? 'warn' : 'ok'}">${n ? n + ' to do' : 'all done'}</span>${mine.includes(x.name) ? '<em>your department</em>' : ''}</a>`; }).join('')}</div>
+      <div class="row pad"><a class="btn" href="#/flow">See the full flow chart &amp; limits</a></div>`;
+    }
+    return `<div class="hd"><div><a class="back2" href="#/enter">← All departments</a><h2>${SEC_ICON[sec.name] || ''} ${esc(sec.name)}</h2></div></div>` + sec.stages.map((st) => {
+      const os = allOwners(st).map((o) => Object.assign(o, { s: ownerStatus(st, o.id) }));
+      const todo = os.filter((o) => o.s !== 'done' && o.s !== 'na'), done = os.filter((o) => o.s === 'done' || o.s === 'na');
+      const what = st.scope === 'log' ? 'Pick the shift log' : st.scope === 'heat' ? 'Pick the heat' : st.scope === 'job' ? 'Pick the work order' : 'Pick the casting';
+      const row = (o) => `<a class="pick" href="#/do/${st.no}/${encodeURIComponent(o.id)}"><b>${esc(o.label)}</b>${stBadge(o.s)}<i>›</i></a>`;
+      const add = st.scope === 'log' && QI.can('create', 'log') ? '<button class="btn" data-act="new-log">+ New shift log</button>' : st.scope === 'heat' && QI.can('create', 'heat') ? '<button class="btn" data-act="new-heat">+ New heat</button>' : st.scope === 'job' && QI.can('create', 'job') ? '<button class="btn" data-act="new-job">+ New work order</button>' : '';
+      return `<section class="card"><h3>Stage ${st.no} · ${esc(st.name)}</h3><div class="muted sm">${what} · ${st.groups.flatMap((g) => g.steps).length} steps</div>
+        ${todo.length ? todo.slice(0, 15).map(row).join('') : `<div class="muted pad">${os.length ? 'Everything is done ✔' : 'Nothing here yet.'}</div>`}${todo.length > 15 ? `<div class="muted sm">+ ${todo.length - 15} more</div>` : ''}
+        ${done.length ? `<details class="ht-d"><summary class="muted">Completed (${done.length})</summary>${done.slice(0, 30).map(row).join('')}</details>` : ''}<div class="row pad">${add}</div></section>`;
+    }).join('');
+  };
+  const lastAny = (id, skipKey) => { let best = null; Object.keys(S().results).forEach((k) => { if (k === skipKey || k.split('|')[2] !== id) return; const a = S().results[k].attempts[S().results[k].attempts.length - 1]; if (a && a.input && a.input.value !== undefined && a.input.value !== '' && (!best || a.ts > best.ts)) best = { v: a.input.value, owner: k.split('|')[1], ts: a.ts }; }); return best; };
+  V.do = (arg) => {
+    const k = arg.indexOf('/'); const no = +arg.slice(0, k), owner = decodeURIComponent(arg.slice(k + 1));
+    const st = QI.stageOf[no]; if (!st) return empty('Stage not found.');
+    const scope = st.scope;
+    const jobs = scope === 'casting' ? [QI.job((QI.casting(owner) || {}).jobNo)].filter(Boolean) : QI.jobsOf(scope, owner);
+    const os = QI.ownerStage(no, scope, owner, jobs); const items = os.items;
+    if (!ui.stepper || ui.stepper.id !== arg) { const f = items.findIndex((x) => x.status !== 'ok'); ui.stepper = { id: arg, i: f < 0 ? items.length : f }; }
+    const sp = ui.stepper;
+    if (sp.adv) { sp.adv = false; const nx = items.findIndex((x, ix) => ix > sp.i && x.status !== 'ok'); sp.i = nx >= 0 ? nx : (items.findIndex((x) => x.status !== 'ok') >= 0 ? items.findIndex((x) => x.status !== 'ok') : items.length); }
+    if (sp.i > items.length) sp.i = items.length;
+    const back = `#/enter/${encodeURIComponent(st.section)}`;
+    const head = `<div class="stephd"><a class="back2" href="${back}">← ${esc(st.section)}</a><h2>${esc(owner)}</h2><div class="muted sm">Stage ${no} · ${esc(st.name)}</div>
+      <div class="dots">${items.map((x, ix) => `<button class="sd ${x.status === 'ok' ? 'ok' : x.status === 'nok' ? 'bad' : ''} ${ix === sp.i ? 'cur' : ''}" data-act="step-go" data-i="${ix}" aria-label="Check ${ix + 1}"></button>`).join('')}</div></div>`;
+    if (sp.i >= items.length) {
+      const allOk = items.every((x) => x.status === 'ok' || !x.required);
+      return `<div class="stepper">${head}<section class="card stepdone"><h3>${allOk ? '✅ All checks recorded' : 'Checks recorded – some need attention'}</h3><div class="muted">${items.filter((x) => x.status === 'ok').length} of ${items.length} OK</div>
+        ${approvalStrip(scope, owner, no, jobs)}<div class="row pad"><a class="btn primary big" href="${back}">Next record</a><button class="btn" data-act="step-go" data-i="0">Review checks</button></div></section></div>`;
+    }
+    const it = items[sp.i], ch = QI.eff(it.check.id), key = QI.rkey(scope, owner, ch.id);
+    const last = QI.last(scope, owner, ch.id), perm = QI.can('record', no), signed = QI.signed(scope, owner, no);
+    const hint = lastAny(ch.id, key);
+    ui.open[key] = true;
+    const form = !perm ? `<div class="warnBox">View only – ${esc(deptName(no))} records this stage.</div>` : signed ? `<div class="warnBox">🔒 This stage is signed off. Ask the QC Manager or Factory Incharge to return it for rework.</div>`
+      : checkForm(scope, owner, ch, key).replace('Save inspection result', 'Save &amp; next');
+    return `<div class="stepper">${head}
+      <section class="card stepcard"><div class="stepno">Check ${sp.i + 1} of ${items.length}${it.required ? '' : ' · optional'}</div><h3>${esc(ch.param)}</h3>
+        <div class="sm"><span class="ftxt g">Frequency: ${esc(ch.sample || '–')}</span><br><span class="ftxt">Method: ${esc(ch.method || '–')}</span><br><span class="ftxt r">Accept: <b>${esc(critText(ch))}</b></span></div>
+        ${ch.assumed ? `<div class="sm">${badge('limit assumed – confirm', 'warn')}</div>` : ''}${ch.tbc ? `<div class="sm">${badge('to be confirmed', 'warn')}</div>` : ''}
+        <div class="sm pad">${last ? lastSummary(last) : (hint ? `<span class="muted">Last value on another record: <b>${esc(hint.v)}</b> (${esc(hint.owner)})</span>` : '<span class="muted">Not recorded yet</span>')}</div>
+        ${form}
+        <div class="stepnav"><button class="btn big" data-act="step-prev" ${sp.i === 0 ? 'disabled' : ''}>‹ Back</button><button class="btn big" data-act="step-next">Skip ›</button></div></section></div>`;
+  };
+
+  V.more = () => `<h2>More</h2><div class="menu">${[['approvals', '✅ Approvals'], ['flow', '🔀 Flow chart & limits'], ['jobs', '📋 Work orders'], ['heats', '🔥 Heats'], ['logs', '🧱 Sand shift logs'], ['ncr', '⚠️ NCRs'], ['plan', '📐 Inspection plan'], ['settings', '⚙️ Settings & backup']].map(([k, t]) => `<a class="menurow" href="#/${k}">${t}</a>`).join('')}</div>`;
 
   /* ---- jobs ---- */
   V.jobs = () => `<div class="hd"><h2>Work orders</h2><button class="btn primary" data-act="new-job">+ New work order</button></div>
@@ -3131,6 +3243,7 @@ window.DCL_LOGO = '';
 
   /* ---- settings ---- */
   V.settings = () => `<h2>Settings & data</h2>
+    <section class="card"><h3>App version &amp; updates</h3><div class="sm">Version <b>${APP_VERSION}</b></div><div class="muted sm pad">Your records are kept separately from the app, so updating the app never erases them. <b>Claude link:</b> just reopen the link. <b>Google Sheet link:</b> the owner replaces <code>app.html</code> in Drive (Manage versions → Upload new version); everyone gets it the next time they open the link. <b>Single file:</b> install the newest <code>inspection-data.html</code> and use Settings → Backup / Import to carry records over.</div><button class="btn" data-act="check-update">Check for update</button></section>
     <section class="card"><h3>People & roles</h3><div class="muted sm pad">Type each person's name. Names appear as the assigned approvers on every stage and can be picked when a person joins the app.</div>${QI.ROSTER_ROLES.map(([k, t]) => `<label class="f"><span>${esc(t)}</span><input data-act="roster-set" data-k="${k}" value="${esc(QI.rosterName(k))}" placeholder="Name" ${QI.can('admin') ? '' : 'disabled'}></label>`).join('')}</section>
     ${QI.mode === 'shared' ? `<section class="card"><h3>Departments using this app</h3>${Object.values(QI.people).length ? table(['Name', 'Department'], Object.values(QI.people).map((p) => `<tr><td>${esc(p.name)}</td><td>${esc((QI.DEPTS.find((d) => d.id === p.dept) || {}).name || '')}</td></tr>`)) : '<div class="muted">Nobody has chosen a department yet.</div>'}</section>` : ''}<section class="card"><h3>Inspector</h3><div class="row"><b>${esc(S().settings.inspector || 'not set')}</b><button class="btn" data-act="change-insp">Change / add inspector</button></div><div class="muted sm">Your name is stamped on every result you record. On a shared phone, switch inspector here.</div></section>
     <section class="card"><h3>Customers & casting items</h3><div class="muted sm pad">The item dropdown on a new work order shows the items listed here for the chosen customer.</div>
@@ -3205,6 +3318,11 @@ window.DCL_LOGO = '';
     'prof-role': (el) => { const o = el.selectedOptions[0]; const f = el.form; if (!o || !o.dataset.name) return; f.elements.name.value = o.dataset.name; if (f.elements.dept) f.elements.dept.value = o.dataset.dept; },
     'roster-set': (el) => { const r = QI.setRoster(el.dataset.k, el.value); if (r.error) { toast(r.error, 'bad'); render(); return; } toast('Name saved', 'ok'); },
     'track-date': (el) => { ui.trackDate = ui.trackDate || {}; ui.trackDate[el.dataset.no] = el.value; render(); },
+    'step-go': (el) => { ui.stepper.i = +el.dataset.i; render(); window.scrollTo(0, 0); },
+    'step-next': () => { ui.stepper.i++; render(); window.scrollTo(0, 0); },
+    'step-prev': () => { ui.stepper.i = Math.max(0, ui.stepper.i - 1); render(); window.scrollTo(0, 0); },
+    'check-update': () => { try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.update())); } catch (e) { /* ignore */ } toast('Reloading to fetch the latest version…'); setTimeout(() => location.reload(), 600); },
+    'export-csv': () => { const csv = heatCsv(); download('heat-wise-inspection-sheet.csv', csv, 'text/csv'); toast('Sheet downloaded – open it in Excel', 'ok'); },
     'flow-date': (el) => { ui.flowDate = ui.flowDate || {}; ui.flowDate[el.dataset.sec] = el.value; render(); },
     'stage-toggle': (el) => { const k = el.dataset.k; const cur = ui.stageOpen[k]; const sec = el.closest('.stage'); const isOpen = !!$('.sb', sec); ui.stageOpen[k] = !isOpen; render(); },
     'dim-add': (el) => { el.parentNode.querySelector('tbody').insertAdjacentHTML('beforeend', dimRow({})); },
@@ -3342,7 +3460,7 @@ window.DCL_LOGO = '';
   }
 
   /* ================= router ================= */
-  const GROUPS = [['dashboard', '🏠', 'Today'], ['tracker', '📈', 'Tracker'], ['flow', '🔀', 'Flow'], ['castings', '🔩', 'Castings'], ['more', '☰', 'More']];
+  const GROUPS = [['dashboard', '🏠', 'Today'], ['enter', '✍️', 'Enter'], ['tracker', '📈', 'Tracker'], ['castings', '🔩', 'Castings'], ['more', '☰', 'More']];
   const PERM = { 'roster-set': ['admin'], 'new-job': ['create', 'job'], 'edit-job': ['create', 'job'], applic: ['create', 'job'], 'add-castings': ['create', 'casting'], 'new-heat': ['create', 'heat'], 'edit-heat': ['create', 'heat'],
     'new-log': ['create', 'log'], 'heat-spec': ['spec'], 'heat-add': ['link', 'heat'], 'set-heat': ['link', 'heat'], 'set-log': ['link', 'log'], release: ['release'], 'reject-casting': ['reject'],
     'ncr-close': ['ncr'], 'ht-add': ['ht'], 'ht-del': ['ht'], 'ht-save': ['ht'], 'ht-delplan': ['ht'], 'mpl-new': ['mplan'], 'mpl-save': ['mplan'], 'mpl-addrow': ['mplan'], 'mpl-delrow': ['mplan'], 'mpl-additem': ['mplan'], 'mpl-delitem': ['mplan'], 'rm-new': ['rm'], 'rm-save': ['rm'], 'rm-addcheck': ['rm'], 'rm-delcheck': ['rm'], 'cm-lots': ['charge'], 'mp-new': ['mould'], 'mp-save': ['mould'], 'mp-post': ['mould'], 'mp-addline': ['mould'], 'mp-delline': ['mould'], 'mp-additem': ['mould'], 'mp-delitem': ['mould'], 'ml-new': ['melt'], 'ml-save': ['melt'], 'ml-post': ['melt'], 'ml-sign': ['melt'], 'ml-addscrap': ['melt'], 'ml-addalloc': ['melt'], 'cm-save': ['charge'], 'cm-dup': ['charge'], 'cm-del': ['charge'], 'cm-toheat': ['charge'], 'cm-plan': ['charge'], 'edit-items': ['master'], 'add-customer': ['master'], 'edit-check': ['plan'], 'export-json': ['admin'], 'import-json': ['admin'], demo: ['admin'], wipe: ['admin'] };
@@ -3361,7 +3479,7 @@ window.DCL_LOGO = '';
     const view = parts[0]; const arg = decodeURIComponent(parts.slice(1).join('/'));
     const fn = booting || (QI.mode === 'shared' && !QI.ready) ? () => empty('Connecting to shared inspection data…') : (V[view] || V.dashboard);
     const open = $('#dlg').open;
-    const tabOf = { job: 'more', jobs: 'more', heat: 'more', heats: 'more', log: 'more', logs: 'more', ncr: 'more', plan: 'more', settings: 'more', casting: 'castings', report: 'castings', track: 'tracker', approvals: 'more' };
+    const tabOf = { job: 'more', jobs: 'more', heat: 'more', heats: 'more', log: 'more', logs: 'more', ncr: 'more', plan: 'more', settings: 'more', casting: 'castings', report: 'castings', track: 'tracker', approvals: 'more', flow: 'more', do: 'enter' };
     const active = tabOf[view] || view;
     $('#nav').innerHTML = GROUPS.map(([k, ic, t]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}"><i>${ic}</i><span>${t}</span></a>`).join('');
     $('#who').textContent = QI.mode === 'shared' ? (QI.me.dept ? `👤 ${QI.me.name || 'You'} · ${QI.dept().name.split(' ')[0]}` : 'Choose department') : (S().settings.inspector ? '👤 ' + S().settings.inspector : 'Set inspector');
@@ -3371,6 +3489,7 @@ window.DCL_LOGO = '';
     const y = window.scrollY;
     $('#main').innerHTML = fn(arg);
     applyPerms($('#main'));
+    if (view === 'do') { const fi = $('#main .chkform input[name=value], #main .chkform input[data-val]'); if (fi) { try { fi.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
     document.body.classList.toggle('printing', view === 'report');
     if (!open) $('#main').dataset.view = view;
     window.scrollTo(0, y);

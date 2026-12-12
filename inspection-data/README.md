@@ -13,3 +13,9 @@ Approvals (Inspector → QC Manager → Factory Head) apply to each stage; relea
 
 ## Build
 `python3 -I tools/build_flow.py` writes `plan.js` (plan limits + knuckle chart steps); `python3 tools/bundle.py` writes `inspection-data.html`, `artifact.html` and `gas/app.html` (Google Sheet version, see `gas/SETUP.md`).
+
+## v8 – comfort layer
+- **Enter** tab: pick the department → pick the heat / shift log / casting → one check per screen (frequency, method and acceptance shown, big numeric field, OK / Not OK buttons, “Save & next”, previous value as a hint). Stage sign-off appears when the last check is done.
+- Bigger touch targets, one-hand layout, bottom tabs: Today · Enter · Tracker · Castings · More.
+- Tracker → “Excel sheet” downloads the heat-wise sheet (CSV) for Excel.
+- Settings → App version & updates. Records are stored separately from the app, so updating never erases them.
