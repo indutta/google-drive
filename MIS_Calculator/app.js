@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -549,6 +549,9 @@
     o.rmaint = [T.rep / n * 100]; o.othmfg = [T.omo / n * 100]; o.freight = [T.sell / n * 100]; o.admin = [T.adm / n * 100]; o.dep = null; o.other = null;
     o.prime = [o.rm[0] + o.emp[0] + o.power[0], o.rm[1] + o.emp[0] + o.power[0]]; o.labour = [o.emp[0] + o.job[0]];
     o.total = [(T.nvc + T.tfc + T.defr) / n * 100]; o.contrib = [100 - o.rm[0] - o.power[0], 100 - o.rm[1] - o.power[0]]; o.net = [T.pbt / n * 100];
+    var f = state.cb === 'ann' ? 12 / T._n : 1; o.f = f; o.ann = state.cb === 'ann'; o.sales = n * f;
+    var A = function (x) { return x * f; }, rmN = T.mat + T.stk, pw = T.powv + T.powf, pr = [rmN + T.sal + pw, T.mat + T.sal + pw];
+    o.amt = { rm: [A(rmN), A(T.mat)], emp: [A(T.sal)], power: [A(pw)], job: [A(T.job)], rmaint: [A(T.rep)], othmfg: [A(T.omo)], freight: [A(T.sell)], admin: [A(T.adm)], prime: [A(pr[0]), A(pr[1])], labour: [A(T.sal + T.job)], total: [A(T.nvc + T.tfc + T.defr)], contrib: [A(n - rmN - pw), A(n - T.mat - pw)], net: [A(T.pbt)] };
     return o;
   }
   var COSTBASIS = { rm: 'MIS: material consumed, net of stock change and gross', emp: 'MIS: salary and wages', power: 'MIS: variable plus fixed power', job: 'MIS: job-work charges', rmaint: 'MIS: repair and maintenance', othmfg: 'MIS: other manufacturing overhead', freight: 'MIS: selling expenses', admin: 'MIS: administrative expenses', prime: 'MIS: material + salary + power, net of stock and gross', labour: 'MIS: salary and wages + job work', total: 'MIS: variable + fixed + deferred expenses, before depreciation and interest', contrib: 'Revenue less material and power, net of stock and gross', net: 'MIS PBT, before depreciation and interest' };
@@ -578,25 +581,27 @@
     var det = h('details', 'card cost-card'); det.id = 'cc-' + row.k; det.open = state.cs === row.k;
     var now_ = now && now[row.k] ? now[row.k] : null, st = statusFor(now_, row.bench), hist = row.pct, last = hist[hist.length - 1];
     var sum = h('summary'); var left = h('div'); left.appendChild(h('h2', '', row.label));
-    var sub = fx(last) + ' in FY2026' + (now_ ? ' · ' + now_.map(function (v) { return v.toFixed(1) + '%'; }).join(' / ') + ' Apr-' + (lastMonthLabel()) : '') ; left.appendChild(h('div', 'sub', sub)); sum.appendChild(left);
+    var sub = fx(last) + ' in FY2026' + (now_ ? ' · ' + now_.map(function (v) { return v.toFixed(1) + '%'; }).join(' / ') + (now.ann ? ' annualised (Apr-' + lastMonthLabel() + ' x 12/' + now.n + ')' : ' Apr-' + (lastMonthLabel())) : '') ; left.appendChild(h('div', 'sub', sub)); sum.appendChild(left);
     if (st) sum.appendChild(pill(st[0], st[1])); else if (row.trend) sum.appendChild(pill('6-yr trend ' + row.trend, ''));
     sum.insertAdjacentHTML('beforeend', '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'); det.appendChild(sum);
     var body = h('div', 'pad');
     var cats = COST.fy.map(function (f) { return f.replace('FY20', 'FY'); }), vals = hist.slice(), col = hist.map(function () { return 'var(--mute)'; });
-    if (now_) { now_.forEach(function (v, i) { cats.push(now_.length > 1 ? (i === 0 ? 'Net' : 'Gross') : 'YTD'); vals.push(v); col.push(i === 0 ? 'var(--c1)' : 'var(--c2)'); }); }
+    if (now_) { now_.forEach(function (v, i) { cats.push(now_.length > 1 ? (i === 0 ? 'Net' : 'Gross') : (now.ann ? 'Annual' : 'YTD')); vals.push(v); col.push(i === 0 ? 'var(--c1)' : 'var(--c2)'); }); }
     var box = h('div', 'readout', 'Tap a bar to see the figures.'), host = h('div', 'chart');
-    var lg = h('div', 'leg'); [['Earlier years', 'var(--mute)']].concat(now_ ? (now_.length > 1 ? [['This year net of stock build', 'var(--c1)'], ['This year gross', 'var(--c2)']] : [['This year to date', 'var(--c1)']]) : []).forEach(function (x) { var sp = h('span'); var i = h('i'); i.style.background = x[1]; sp.appendChild(i); sp.appendChild(document.createTextNode(x[0])); lg.appendChild(sp); });
+    var lg = h('div', 'leg'); [['Earlier years', 'var(--mute)']].concat(now_ ? (now_.length > 1 ? [['This year net of stock build', 'var(--c1)'], ['This year gross', 'var(--c2)']] : [[now.ann ? 'This year annualised' : 'This year to date', 'var(--c1)']]) : []).forEach(function (x) { var sp = h('span'); var i = h('i'); i.style.background = x[1]; sp.appendChild(i); sp.appendChild(document.createTextNode(x[0])); lg.appendChild(sp); });
     if (row.avg !== null && row.avg !== undefined) { var sa = h('span', '', '- - 6-year average'); lg.appendChild(sa); } if (row.bench) { var sb = h('span'); var ib = h('i'); ib.style.background = 'var(--good)'; ib.style.opacity = 0.35; sb.appendChild(ib); sb.appendChild(document.createTextNode('Industry range')); lg.appendChild(sb); }
     body.appendChild(lg); body.appendChild(host); body.appendChild(box);
     var tap = function (i, bx) {
       var isNow = i >= COST.fy.length, rows = [];
       if (!isNow) { var rv = COST.revenue[i]; rows.push({ n: '% of sales', v: fx(row.pct[i]) }); if (row.amt && row.amt[i] !== null) rows.push({ n: 'Amount (Rs lakh)' + (row.est && row.est.indexOf(i) >= 0 ? ' (estimate)' : ''), v: fmt(row.amt[i]) }); rows.push({ n: 'Revenue (Rs lakh)', v: fmt(rv) }); tapRead(bx, COST.fy[i], rows); }
-      else { rows.push({ n: '% of net sales', v: fx(vals[i]) }); rows.push({ n: 'Months', v: 'Apr to ' + lastMonthLabel() }); rows.push({ n: 'Basis', v: COSTBASIS[row.k] || '' }); tapRead(bx, 'This year to date', rows); }
+      else { rows.push({ n: '% of net sales', v: fx(vals[i]) }); var am = now.amt && now.amt[row.k] ? now.amt[row.k][i - COST.fy.length] : null; if (am !== null && am !== undefined) rows.push({ n: now.ann ? 'Annualised amount (Rs lakh)' : 'Amount to date (Rs lakh)', v: fmt(am) }); rows.push({ n: now.ann ? 'Annualised net sales (Rs lakh)' : 'Net sales to date (Rs lakh)', v: fmt(now.sales) }); rows.push({ n: 'Months', v: 'Apr to ' + lastMonthLabel() + (now.ann ? ', scaled to 12' : '') }); rows.push({ n: 'Basis', v: COSTBASIS[row.k] || '' }); tapRead(bx, now.ann ? 'This year, annual run-rate' : 'This year to date', rows); }
     };
     body.appendChild(h('p', 'note', now_ ? (COSTBASIS[row.k] || '') : 'This year to date is not available for this line (the MIS has no depreciation or finance cost).'));
     var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); ['Year', row.amt ? 'Rs lakh' : '', '% of sales', 'Revenue'].forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
     COST.fy.forEach(function (f, i) { var r = h('tr'); r.appendChild(h('td', '', f)); r.appendChild(h('td', '', row.amt && row.amt[i] !== null ? fmt(row.amt[i]) + (row.est && row.est.indexOf(i) >= 0 ? '~' : '') : '–')); r.appendChild(h('td', row.pct[i] < 0 ? 'neg' : '', fx(row.pct[i]))); r.appendChild(h('td', '', fmt(COST.revenue[i]))); tb.appendChild(r); });
+    if (now_) { var cr = h('tr', 'tot'), ca = now.amt && now.amt[row.k] ? now.amt[row.k] : null; cr.appendChild(h('td', '', now.ann ? 'This year, annual*' : 'This year to date')); cr.appendChild(h('td', '', ca ? fmt(ca[0]) : '–')); cr.appendChild(h('td', '', fx(now_[0]))); cr.appendChild(h('td', '', fmt(now.sales))); tb.appendChild(cr); }
     t.appendChild(tb); tw.appendChild(t); body.appendChild(tw);
+    if (now_ && now.ann) body.appendChild(h('p', 'note', '* Annual run-rate: the ' + now.n + ' months entered, scaled by 12/' + now.n + '. Percentages of sales are unchanged by scaling; amounts and sales are what change. It ignores seasonality.'));
     var meta = h('p', 'note'); meta.textContent = '6-year average ' + (row.avg !== null && row.avg !== undefined ? fx(row.avg) : 'n/a') + (row.bench ? '. Industry range ' + row.bench[0] + '-' + row.bench[1] + '%. ' + (row.assess || '') : '.'); body.appendChild(meta);
     if (row.look) { var lk = h('div', 'chk'); lk.style.padding = '0'; lk.appendChild(h('div', 'good', 'What to check: ' + row.look)); body.appendChild(lk); }
     if (row.flags && row.flags.length) { var fl = h('div', 'chk'); fl.style.padding = '0'; row.flags.forEach(function (f) { fl.appendChild(h('div', 'warn', f)); }); body.appendChild(fl); }
@@ -612,17 +617,18 @@
     var fc = h('section', 'card'); var fp = h('div', 'pad'); fp.style.paddingTop = '14px';
     var opts = [['all', 'All check points']].concat(COST.rows.map(function (r, i) { return [r.k, (i + 1) + '. ' + r.label]; }));
     fp.appendChild(sel2('cost-sel', 'Select a check point', opts, state.cs, function (x) { state.cs = x; }, renderCost)); 
+    fp.appendChild(sel2('cost-basis', 'This year basis', [['ytd', 'Year to date (Apr to ' + lastMonthLabel() + ')'], ['ann', 'Annual (full-year run-rate)']], state.cb, function (x) { state.cb = x; }, renderCost));
     fp.appendChild(h('p', 'note', 'Tap a check point to roll it open: six years against the industry range, this year to date from the MIS, and the data flags. Tap a bar for the figures.'));
     fc.appendChild(fp); v.appendChild(fc);
     if (state.cs === 'all') {
       var ov = h('section', 'card'); var oh = h('div', 'hd'); oh.style.cursor = 'default'; var ol = h('div'); ol.appendChild(h('h2', '', 'All cost check points, % of sales')); ol.appendChild(h('div', 'sub', 'Tap a row to open it')); oh.appendChild(ol); ov.appendChild(oh);
-      var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); ['Check point'].concat(COST.fy.map(function (f) { return f.replace('FY20', 'FY'); })).concat(['6-yr avg', 'This year']).forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+      var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); ['Check point'].concat(COST.fy.map(function (f) { return f.replace('FY20', 'FY'); })).concat(['6-yr avg', now && now.ann ? 'Annual*' : 'This year']).forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
       COST.rows.forEach(function (r) { var row = h('tr'); row.style.cursor = 'pointer'; row.appendChild(h('td', '', r.label)); r.pct.forEach(function (p) { row.appendChild(h('td', p < 0 ? 'neg' : '', p.toFixed(1))); }); row.appendChild(h('td', '', r.avg !== null && r.avg !== undefined ? r.avg.toFixed(1) : '–')); var nw = now && now[r.k]; row.appendChild(h('td', '', nw ? nw.map(function (x) { return x.toFixed(1); }).join('/') : '–')); row.addEventListener('click', function () { state.cs = r.k; save(); renderCost(); window.scrollTo(0, 0); }); tb.appendChild(row); });
       t.appendChild(tb); tw.appendChild(t); ov.appendChild(tw); v.appendChild(ov);
     }
     COST.rows.forEach(function (r) { if (state.cs === 'all' || state.cs === r.k) v.appendChild(costCard(r, now)); });
     if (COST.checks && COST.checks.length) { var dc = card2('Cross-checks to resolve', 'Between the PDF, the MIS and the accounts'); var ul = h('ul', 'notes'); COST.checks.forEach(function (c) { ul.appendChild(h('li', '', c)); }); dc._p.appendChild(ul); v.appendChild(dc); }
-    if (now) v.appendChild(h('p', 'note', 'This year to date: ' + now.n + ' months entered, net sales ' + fmt(now.sales) + ' Rs lakh. MIS cost lines are grouped as the PDF groups them, but the two sources are not identical, so read the comparison as indicative.'));
+    if (now) v.appendChild(h('p', 'note', (now.ann ? 'Annual run-rate: ' + now.n + ' months entered, scaled by 12/' + now.n + ', net sales ' + fmt(now.sales) + ' Rs lakh. ' : 'This year to date: ' + now.n + ' months entered, net sales ' + fmt(now.sales) + ' Rs lakh. ') + 'MIS cost lines are grouped as the PDF groups them, but the two sources are not identical, so read the comparison as indicative.'));
   }
 
   /* ---------- shell ---------- */
