@@ -97,3 +97,8 @@ td.sum,th.sum{font-weight:600}
 .csr-d div{display:flex;justify-content:space-between;gap:.8rem;font-size:.78rem;color:var(--muted)}
 .csr-d b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
+.pill{font-size:.7rem;border-radius:999px;padding:.12rem .6rem;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--good);border-color:var(--good)}.pill.good{color:var(--good);border-color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}.pill.bad{color:var(--bad);border-color:var(--bad)}.pill.warn{color:var(--warn);border-color:var(--warn)}
+.cost-card>summary{align-items:flex-start}
+nav.tabs button{font-size:.66rem}
+tr[style*="pointer"]:active td{background:var(--bg)}

@@ -45,7 +45,8 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all' };
+  var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
   var hadSaved = false; try { hadSaved = !!localStorage.getItem(KEY); } catch (e) {}
@@ -367,7 +368,7 @@
   function fyList() { return allFYs().filter(function (y) { return HIST.years[y] || fyHasEntries(y); }); }
   var YC = ['--y1', '--y2', '--y3', '--y4'];
   function ycol(i, n) { return 'var(' + YC[Math.max(0, 4 - n) + i] + ')'; }
-  function sel2(id, label, opts, val, fn) { var l = h('label', 'dd', label), s2 = document.createElement('select'); s2.id = id; opts.forEach(function (o) { s2.appendChild(new Option(o[1], o[0])); }); s2.value = val; s2.addEventListener('change', function () { fn(s2.value); save(); renderData(); }); l.appendChild(s2); return l; }
+  function sel2(id, label, opts, val, fn, redraw) { var l = h('label', 'dd', label), s2 = document.createElement('select'); s2.id = id; opts.forEach(function (o) { s2.appendChild(new Option(o[1], o[0])); }); s2.value = val; s2.addEventListener('change', function () { fn(s2.value); save(); (redraw || renderData)(); }); l.appendChild(s2); return l; }
   function readoutBox() { var r = h('div', 'readout', 'Tap a bar.'); return r; }
   function tapRead(box, title, rows) { box.replaceChildren(); box.appendChild(h('b', '', title)); rows.forEach(function (x) { var d = h('div', 'r'); var l = h('span'); if (x.c) { var i = h('i'); i.style.background = x.c; l.appendChild(i); } l.appendChild(document.createTextNode(x.n)); d.appendChild(l); d.appendChild(h('span', '', x.v)); box.appendChild(d); }); }
   function gbars(host, box, cats, series) {
@@ -459,8 +460,92 @@
     renderCSList(cbox, csRows, csum); v.appendChild(c6);
   }
 
+
+  /* ---------- Cost check points (six-year cost analysis vs this year's MIS) ---------- */
+  function costNow() {
+    var T = ytd(12); if (!T._n || !T.net) return null; var n = T.net, o = { n: T._n, sales: n };
+    o.rm = [(T.mat + T.stk) / n * 100, T.mat / n * 100]; o.emp = [T.sal / n * 100]; o.power = [(T.powv + T.powf) / n * 100]; o.job = [T.job / n * 100];
+    o.rmaint = [T.rep / n * 100]; o.othmfg = [T.omo / n * 100]; o.freight = [T.sell / n * 100]; o.admin = [T.adm / n * 100]; o.dep = null; o.other = null;
+    o.prime = [o.rm[0] + o.emp[0] + o.power[0], o.rm[1] + o.emp[0] + o.power[0]]; o.labour = [o.emp[0] + o.job[0]];
+    o.total = [(T.nvc + T.tfc + T.defr) / n * 100]; o.contrib = [100 - o.rm[0] - o.power[0], 100 - o.rm[1] - o.power[0]]; o.net = [T.pbt / n * 100];
+    return o;
+  }
+  var COSTBASIS = { rm: 'MIS: material consumed, net of stock change and gross', emp: 'MIS: salary and wages', power: 'MIS: variable plus fixed power', job: 'MIS: job-work charges', rmaint: 'MIS: repair and maintenance', othmfg: 'MIS: other manufacturing overhead', freight: 'MIS: selling expenses', admin: 'MIS: administrative expenses', prime: 'MIS: material + salary + power, net of stock and gross', labour: 'MIS: salary and wages + job work', total: 'MIS: variable + fixed + deferred expenses, before depreciation and interest', contrib: 'Revenue less material and power, net of stock and gross', net: 'MIS PBT, before depreciation and interest' };
+  function pill(txt, cls) { var p = h('span', 'pill ' + (cls || ''), txt); return p; }
+  function statusFor(vals, b, lowerBetter) {
+    if (!b || !vals || vals[0] === undefined) return null; var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi < b[0]) return ['Below range', 'good']; if (lo > b[1]) return ['Above range', 'bad']; if (lo >= b[0] && hi <= b[1]) return ['Within range', 'ok']; return [lo > b[1] ? 'Above range' : 'Straddles range', 'warn'];
+  }
+  function fx(v) { return v === null || v === undefined ? 'n/a' : (Math.round(v * 100) / 100).toFixed(2) + '%'; }
+  function pbars(host, box, cats, vals, o) {
+    var NS = 'http://www.w3.org/2000/svg', w = Math.max(240, host.clientWidth || 320), hg = 230, svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + hg); svg.style.width = '100%'; svg.style.display = 'block'; host.appendChild(svg);
+    var all = vals.filter(function (v) { return v !== null && v !== undefined; }).concat(o.bench || [], o.avg !== null && o.avg !== undefined ? [o.avg] : [], [0]);
+    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all) * 1.12 || 1, ml = 36, mt = 14, y = function (v) { return mt + (hi - v) / (hi - lo || 1) * (hg - mt - 30); };
+    var mk = function (tag, at, tx) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); if (tx !== undefined) e.textContent = tx; svg.appendChild(e); return e; };
+    if (o.bench) { var b = mk('rect', { x: ml, y: y(o.bench[1]), width: w - ml - 4, height: Math.max(2, y(o.bench[0]) - y(o.bench[1])) }); b.style.fill = 'var(--good)'; b.style.opacity = 0.16; }
+    var z = mk('line', { x1: ml, x2: w - 4, y1: y(0), y2: y(0) }); z.style.stroke = 'var(--muted)';
+    if (o.avg !== null && o.avg !== undefined) { var av = mk('line', { x1: ml, x2: w - 4, y1: y(o.avg), y2: y(o.avg), 'stroke-dasharray': '4 3' }); av.style.stroke = 'var(--fg)'; av.style.opacity = 0.7; }
+    var band = (w - ml - 4) / cats.length, bw = Math.min(34, band * 0.62);
+    cats.forEach(function (c, i) {
+      var v = vals[i], x = ml + i * band + (band - bw) / 2;
+      if (v !== null && v !== undefined) { var r = mk('rect', { x: x, y: Math.min(y(v), y(0)), width: bw, height: Math.max(1.5, Math.abs(y(v) - y(0))), rx: 3 }); r.style.fill = o.col[i]; var t = mk('text', { x: x + bw / 2, y: (v < 0 ? y(v) + 11 : y(v) - 3), 'text-anchor': 'middle', 'font-size': 9.5 }, v.toFixed(1)); t.style.fill = 'var(--fg)'; }
+      var l = mk('text', { x: ml + i * band + band / 2, y: hg - 10, 'text-anchor': 'middle', 'font-size': 9.5 }, c); l.style.fill = 'var(--muted)';
+      var hit = mk('rect', { x: ml + i * band, y: 0, width: band, height: hg - 20, fill: 'transparent' }); hit.addEventListener('pointerdown', function () { o.tap(i, box); });
+    });
+  }
+  function costCard(row, now) {
+    var det = h('details', 'card cost-card'); det.id = 'cc-' + row.k; det.open = state.cs === row.k;
+    var now_ = now && now[row.k] ? now[row.k] : null, st = statusFor(now_, row.bench), hist = row.pct, last = hist[hist.length - 1];
+    var sum = h('summary'); var left = h('div'); left.appendChild(h('h2', '', row.label));
+    var sub = fx(last) + ' in FY2026' + (now_ ? ' · ' + now_.map(function (v) { return v.toFixed(1) + '%'; }).join(' / ') + ' Apr-' + (lastMonthLabel()) : '') ; left.appendChild(h('div', 'sub', sub)); sum.appendChild(left);
+    if (st) sum.appendChild(pill(st[0], st[1])); else if (row.trend) sum.appendChild(pill('6-yr trend ' + row.trend, ''));
+    sum.insertAdjacentHTML('beforeend', '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'); det.appendChild(sum);
+    var body = h('div', 'pad');
+    var cats = COST.fy.map(function (f) { return f.replace('FY20', 'FY'); }), vals = hist.slice(), col = hist.map(function () { return 'var(--mute)'; });
+    if (now_) { now_.forEach(function (v, i) { cats.push(now_.length > 1 ? (i === 0 ? 'Net' : 'Gross') : 'YTD'); vals.push(v); col.push(i === 0 ? 'var(--c1)' : 'var(--c2)'); }); }
+    var box = h('div', 'readout', 'Tap a bar to see the figures.'), host = h('div', 'chart');
+    var lg = h('div', 'leg'); [['Earlier years', 'var(--mute)']].concat(now_ ? (now_.length > 1 ? [['This year net of stock build', 'var(--c1)'], ['This year gross', 'var(--c2)']] : [['This year to date', 'var(--c1)']]) : []).forEach(function (x) { var sp = h('span'); var i = h('i'); i.style.background = x[1]; sp.appendChild(i); sp.appendChild(document.createTextNode(x[0])); lg.appendChild(sp); });
+    if (row.avg !== null && row.avg !== undefined) { var sa = h('span', '', '- - 6-year average'); lg.appendChild(sa); } if (row.bench) { var sb = h('span'); var ib = h('i'); ib.style.background = 'var(--good)'; ib.style.opacity = 0.35; sb.appendChild(ib); sb.appendChild(document.createTextNode('Industry range')); lg.appendChild(sb); }
+    body.appendChild(lg); body.appendChild(host); body.appendChild(box);
+    var tap = function (i, bx) {
+      var isNow = i >= COST.fy.length, rows = [];
+      if (!isNow) { var rv = COST.revenue[i]; rows.push({ n: '% of sales', v: fx(row.pct[i]) }); if (row.amt && row.amt[i] !== null) rows.push({ n: 'Amount (Rs lakh)' + (row.est && row.est.indexOf(i) >= 0 ? ' (estimate)' : ''), v: fmt(row.amt[i]) }); rows.push({ n: 'Revenue (Rs lakh)', v: fmt(rv) }); tapRead(bx, COST.fy[i], rows); }
+      else { rows.push({ n: '% of net sales', v: fx(vals[i]) }); rows.push({ n: 'Months', v: 'Apr to ' + lastMonthLabel() }); rows.push({ n: 'Basis', v: COSTBASIS[row.k] || '' }); tapRead(bx, 'This year to date', rows); }
+    };
+    body.appendChild(h('p', 'note', now_ ? (COSTBASIS[row.k] || '') : 'This year to date is not available for this line (the MIS has no depreciation or finance cost).'));
+    var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); ['Year', row.amt ? 'Rs lakh' : '', '% of sales', 'Revenue'].forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+    COST.fy.forEach(function (f, i) { var r = h('tr'); r.appendChild(h('td', '', f)); r.appendChild(h('td', '', row.amt && row.amt[i] !== null ? fmt(row.amt[i]) + (row.est && row.est.indexOf(i) >= 0 ? '~' : '') : '–')); r.appendChild(h('td', row.pct[i] < 0 ? 'neg' : '', fx(row.pct[i]))); r.appendChild(h('td', '', fmt(COST.revenue[i]))); tb.appendChild(r); });
+    t.appendChild(tb); tw.appendChild(t); body.appendChild(tw);
+    var meta = h('p', 'note'); meta.textContent = '6-year average ' + (row.avg !== null && row.avg !== undefined ? fx(row.avg) : 'n/a') + (row.bench ? '. Industry range ' + row.bench[0] + '-' + row.bench[1] + '%. ' + (row.assess || '') : '.'); body.appendChild(meta);
+    if (row.look) { var lk = h('div', 'chk'); lk.style.padding = '0'; lk.appendChild(h('div', 'good', 'What to check: ' + row.look)); body.appendChild(lk); }
+    if (row.flags && row.flags.length) { var fl = h('div', 'chk'); fl.style.padding = '0'; row.flags.forEach(function (f) { fl.appendChild(h('div', 'warn', f)); }); body.appendChild(fl); }
+    det.appendChild(body);
+    det.addEventListener('toggle', function () { if (det.open && !host.firstChild) pbars(host, box, cats, vals, { bench: row.bench || null, avg: row.avg, col: col, tap: tap }); });
+    if (det.open) setTimeout(function () { if (!host.firstChild) pbars(host, box, cats, vals, { bench: row.bench || null, avg: row.avg, col: col, tap: tap }); }, 0);
+    return det;
+  }
+  function lastMonthLabel() { var last = 1; for (var m = 1; m <= 12; m++) if (hasMonth(state.fy, m)) last = m; return SHORT[last - 1]; }
+  function renderCost() {
+    var v = $('#v-cost'); v.replaceChildren(); if (!COST) { v.appendChild(h('div', 'card empty', 'Cost check points are not loaded.')); return; }
+    var now = costNow();
+    var fc = h('section', 'card'); var fp = h('div', 'pad'); fp.style.paddingTop = '14px';
+    var opts = [['all', 'All check points']].concat(COST.rows.map(function (r, i) { return [r.k, (i + 1) + '. ' + r.label]; }));
+    fp.appendChild(sel2('cost-sel', 'Select a check point', opts, state.cs, function (x) { state.cs = x; }, renderCost)); 
+    fp.appendChild(h('p', 'note', 'Tap a check point to roll it open: six years against the industry range, this year to date from the MIS, and the data flags. Tap a bar for the figures.'));
+    fc.appendChild(fp); v.appendChild(fc);
+    if (state.cs === 'all') {
+      var ov = h('section', 'card'); var oh = h('div', 'hd'); oh.style.cursor = 'default'; var ol = h('div'); ol.appendChild(h('h2', '', 'All cost check points, % of sales')); ol.appendChild(h('div', 'sub', 'Tap a row to open it')); oh.appendChild(ol); ov.appendChild(oh);
+      var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); ['Check point'].concat(COST.fy.map(function (f) { return f.replace('FY20', 'FY'); })).concat(['6-yr avg', 'This year']).forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+      COST.rows.forEach(function (r) { var row = h('tr'); row.style.cursor = 'pointer'; row.appendChild(h('td', '', r.label)); r.pct.forEach(function (p) { row.appendChild(h('td', p < 0 ? 'neg' : '', p.toFixed(1))); }); row.appendChild(h('td', '', r.avg !== null && r.avg !== undefined ? r.avg.toFixed(1) : '–')); var nw = now && now[r.k]; row.appendChild(h('td', '', nw ? nw.map(function (x) { return x.toFixed(1); }).join('/') : '–')); row.addEventListener('click', function () { state.cs = r.k; save(); renderCost(); window.scrollTo(0, 0); }); tb.appendChild(row); });
+      t.appendChild(tb); tw.appendChild(t); ov.appendChild(tw); v.appendChild(ov);
+    }
+    COST.rows.forEach(function (r) { if (state.cs === 'all' || state.cs === r.k) v.appendChild(costCard(r, now)); });
+    if (COST.checks && COST.checks.length) { var dc = card2('Cross-checks to resolve', 'Between the PDF, the MIS and the accounts'); var ul = h('ul', 'notes'); COST.checks.forEach(function (c) { ul.appendChild(h('li', '', c)); }); dc._p.appendChild(ul); v.appendChild(dc); }
+    if (now) v.appendChild(h('p', 'note', 'This year to date: ' + now.n + ' months entered, net sales ' + fmt(now.sales) + ' Rs lakh. MIS cost lines are grouped as the PDF groups them, but the two sources are not identical, so read the comparison as indicative.'));
+  }
+
   /* ---------- shell ---------- */
-  var VIEWS = { in: null, out: renderOut, yr: renderYr, data: renderData, more: renderMore };
+  var VIEWS = { in: null, out: renderOut, yr: renderYr, data: renderData, cost: renderCost, more: renderMore };
   function render() {
     document.querySelectorAll('.view').forEach(function (e) { e.classList.toggle('on', e.id === 'v-' + state.tab); });
     document.querySelectorAll('nav.tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false'); });
@@ -482,6 +567,7 @@
     var dark = document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
     state.theme = dark ? 'light' : 'dark'; applyTheme(); save();
   });
+  if (!COST) { var cb = document.querySelector('nav.tabs button[data-tab=cost]'); if (cb) cb.hidden = true; }
   buildInputs(); render();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () {});
   window.__mis = { calc: calc, state: state, md: md };
