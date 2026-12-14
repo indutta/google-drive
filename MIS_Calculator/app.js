@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -745,8 +745,95 @@
     if (now) v.appendChild(h('p', 'note', (now.ann ? 'Annual run-rate: ' + now.n + ' months entered, scaled by 12/' + now.n + ', net sales ' + fmt(now.sales) + ' Rs lakh. ' : 'This year to date: ' + now.n + ' months entered, net sales ' + fmt(now.sales) + ' Rs lakh. ') + 'MIS cost lines are grouped as the PDF groups them, but the two sources are not identical, so read the comparison as indicative.'));
   }
 
+  /* ---------- income dashboard: operational profit, rent income, total income ---------- */
+  function incRows(fy) {
+    var rows = [], cur = fyHasEntries(fy), g = function (m, meas) { var q = mval(fy, meas, 'm' + m); return q === undefined ? null : q; };
+    for (var m = 1; m <= 12; m++) {
+      var a = g(m, 'npo'), b = g(m, 'storage'), note = '';
+      if (!cur && m === 9) { var y = HIST.years[fy], q3 = y ? [mval(fy, 'npo', 'q3'), mval(fy, 'storage', 'q3')] : [null, null], o = [g(7, 'npo'), g(8, 'npo')], r = [g(7, 'storage'), g(8, 'storage')]; if (q3[0] !== null && o[0] !== null && o[1] !== null) { a = q3[0] - o[0] - o[1]; b = q3[1] === null || r[0] === null || r[1] === null ? null : q3[1] - r[0] - r[1]; note = 'derived'; } }
+      if (a === null && b === null) continue;
+      var d = cur ? calc(m, fy).defr : 0;
+      rows.push({ k: 'm' + m, m: m, label: SHORT[m - 1] + (note ? '^' : ''), npo: a, stor: b, defr: d || 0 });
+    }
+    if (!cur) { var qa = mval(fy, 'npo', 'q4'), qb = mval(fy, 'storage', 'q4'); if (qa !== null || qb !== null) rows.push({ k: 'q4', m: null, label: 'Jan-Mar', npo: qa, stor: qb, defr: 0 }); }
+    return rows;
+  }
+  function tot(r) { return r.npo === null || r.stor === null ? (r.npo === null ? r.stor : r.npo) : r.npo + r.stor; }
+  function pctc(a, b) { if (a === null || a === undefined || b === null || b === undefined) return ['n/a', '']; if (b <= 0) return ['n/m', '']; var g = (a / b - 1) * 100; return [(g > 0 ? '+' : '') + g.toFixed(1) + '%', g < -0.05 ? 'neg' : '']; }
+  function renderInc() {
+    var v = $('#v-inc'); v.replaceChildren();
+    var yrs = Object.keys(HIST.years).filter(function (y) { return !fyHasEntries(y); }).sort(); fyList().forEach(function (y) { if (yrs.indexOf(y) < 0) yrs.push(y); }); yrs.sort();
+    if (!yrs.length) { v.appendChild(h('div', 'card empty', 'No figures yet.')); return; }
+    var curY = yrs.filter(fyHasEntries).pop() || null;
+    if (yrs.indexOf(state.iny) < 0) state.iny = curY || yrs[yrs.length - 1];
+    var fy = state.iny, yi = yrs.indexOf(fy), pfy = yi > 0 ? yrs[yi - 1] : null, rows = incRows(fy), prows = pfy ? incRows(pfy) : [];
+    var byK = function (rs, k) { return rs.filter(function (r) { return r.k === k; })[0] || null; };
+    var lastK = rows.length ? rows[rows.length - 1].k : null, isCur = fyHasEntries(fy);
+    var mopts = [['all', isCur ? 'Year to date, all months entered' : 'Full year']].concat(rows.filter(function (r) { return r.m; }).map(function (r) { return [r.k, MONTHS[r.m - 1]]; }));
+    if (!mopts.some(function (o) { return o[0] === state.inm; })) state.inm = isCur && lastK ? lastK : 'all';
+    var fc = h('section', 'card'), fp = h('div', 'pad'); fp.style.paddingTop = '14px'; fp.style.display = 'grid'; fp.style.gap = '.6rem';
+    fp.appendChild(sel2('inc-year', 'Year', yrs.map(function (y) { return [y, y + (fyHasEntries(y) ? ' (months entered)' : '')]; }), fy, function (x) { state.iny = x; state.inm = ''; }, renderInc));
+    fp.appendChild(sel2('inc-month', 'Month', mopts, state.inm, function (x) { state.inm = x; }, renderInc));
+    fp.appendChild(sel2('inc-basis', 'Trend against', [['mom', 'Previous month'], ['yoy', 'Same month last year']], state.inb, function (x) { state.inb = x; }, renderInc));
+    fc.appendChild(fp); v.appendChild(fc);
+
+    var ref = function (r) { if (!r) return null; if (state.inb === 'yoy') return byK(prows, r.k); if (!r.m || r.m === 1) return null; return byK(rows, 'm' + (r.m - 1)); };
+    var refLabel = state.inb === 'yoy' ? 'same month ' + (pfy || 'last year') : 'previous month';
+    var sumOf = function (rs, ks) { var a = 0, b = 0, ok = true; ks.forEach(function (k) { var r = byK(rs, k); if (!r || r.npo === null || r.stor === null) ok = false; else { a += r.npo; b += r.stor; } }); return ok ? { npo: a, stor: b } : null; };
+    var sel = state.inm, cur, prv, scope, defr = 0;
+    if (sel === 'all') { var ks = rows.filter(function (r) { return r.m; }).map(function (r) { return r.k; }); cur = sumOf(rows, ks); prv = pfy ? sumOf(prows, ks) : null; scope = isCur ? 'Apr to ' + SHORT[rows[rows.length - 1].m - 1] + ' ' + fy : 'Full year ' + fy; if (!isCur) { cur = { npo: mval(fy, 'npo', 'fy'), stor: mval(fy, 'storage', 'fy') }; prv = pfy && !fyHasEntries(pfy) ? { npo: mval(pfy, 'npo', 'fy'), stor: mval(pfy, 'storage', 'fy') } : null; } refLabel = pfy ? (isCur ? 'same months of ' + pfy : pfy) : 'previous year'; rows.forEach(function (r) { defr += r.defr || 0; }); }
+    else { var r0 = byK(rows, sel), rf = ref(r0); cur = r0 ? { npo: r0.npo, stor: r0.stor } : null; prv = rf ? { npo: rf.npo, stor: rf.stor } : null; scope = MONTHS[r0.m - 1] + ' ' + fy; defr = r0 ? r0.defr || 0 : 0; }
+    var kp = h('div', 'kpis');
+    [['Operational profit', 'npo', 'c1'], ['Rent / storage income', 'stor', 'c2'], ['Total income', 'tot', 'good']].forEach(function (d) {
+      var val = cur ? (d[1] === 'tot' ? (cur.npo === null || cur.stor === null ? null : cur.npo + cur.stor) : cur[d[1]]) : null, pv = prv ? (d[1] === 'tot' ? (prv.npo === null || prv.stor === null ? null : prv.npo + prv.stor) : prv[d[1]]) : null;
+      var c = pctc(val, pv), kc = h('div', 'kpi' + (d[1] === 'tot' ? ' wide' : '')); kc.appendChild(h('div', 'l', d[0] + ', ' + scope));
+      var vv = h('div', 'v' + (val !== null && val < -0.005 ? ' neg' : ''), val === null ? 'n/a' : fmt(val)); kc.appendChild(vv);
+      var nn = c[0] === 'n/a' ? 'No ' + refLabel + ' figure' : c[0] + ' vs ' + refLabel + (pv !== null && val !== null ? ' (' + (val - pv >= 0 ? '+' : '') + fmt(val - pv) + ' Rs. lakh)' : ''); var ne = h('div', 'n', nn); if (c[1]) ne.style.color = 'var(--bad)'; kc.appendChild(ne); kp.appendChild(kc);
+    });
+    v.appendChild(kp);
+    if (defr) v.appendChild(h('p', 'note', 'Deferred revenue expense of ' + fmt(defr) + ' Rs. lakh in this period is charged after operating profit. It is not in the figures above. PBT after it is ' + fmt((cur.npo || 0) + (cur.stor || 0) - defr) + '.'));
+
+    var cc = card2('Month by month', fy + ', Rs. lakh. Tap a bar for the figures.');
+    var mr = rows.filter(function (r) { return r.npo !== null || r.stor !== null; });
+    cc._p.appendChild(legendY(null, [{ n: 'Operational profit', c: 'var(--c1)' }, { n: 'Rent / storage income', c: 'var(--c2)' }, { n: 'Total income', c: 'var(--good)' }]));
+    var hb = h('div', 'chart'), bx = readoutBox(); cc._p.appendChild(hb); cc._p.appendChild(bx); v.appendChild(cc);
+    gbars(hb, bx, mr.map(function (r) { return r.k === 'q4' ? 'Q4' : r.label.replace('^', ''); }), [{ n: 'Operational profit', c: 'var(--c1)', v: mr.map(function (r) { return r.npo; }) }, { n: 'Rent / storage', c: 'var(--c2)', v: mr.map(function (r) { return r.stor; }) }, { n: 'Total income', c: 'var(--good)', v: mr.map(function (r) { return tot(r); }) }]);
+
+    var tc = card2('Monthly table', 'Trend against the ' + refLabel.replace('same months of ', 'same month of ') + ' (change in %)');
+    var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); var anyD = rows.some(function (r) { return r.defr; });
+    ['Month', 'Op. profit', 'Trend', 'Rent / storage', 'Trend', 'Total income', 'Trend'].concat(anyD ? ['Deferred exp.', 'PBT'] : []).forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+    var cellN = function (x, cls) { return h('td', cls || (x !== null && x < -0.005 ? 'neg' : ''), x === null || x === undefined ? 'n/a' : fmt(x)); };
+    rows.forEach(function (r) {
+      var rf = ref(r), row = h('tr', r.k === state.inm ? 'tot' : ''); row.appendChild(h('td', '', r.label)); var tt = tot(r), rt = rf ? tot(rf) : null;
+      row.appendChild(cellN(r.npo)); var c1 = pctc(r.npo, rf ? rf.npo : null); row.appendChild(h('td', c1[1], c1[0]));
+      row.appendChild(cellN(r.stor)); var c2 = pctc(r.stor, rf ? rf.stor : null); row.appendChild(h('td', c2[1], c2[0]));
+      row.appendChild(cellN(tt)); var c3 = pctc(tt, rt); row.appendChild(h('td', c3[1], c3[0]));
+      if (anyD) { row.appendChild(cellN(r.defr || 0)); row.appendChild(cellN(tt === null ? null : tt - (r.defr || 0))); }
+      row.style.cursor = 'pointer'; row.addEventListener('click', function () { if (r.m) { state.inm = r.k; save(); renderInc(); window.scrollTo(0, 0); } });
+      tb.appendChild(row);
+    });
+    t.className = 'tinc'; t.appendChild(tb); tw.appendChild(t); tc._p.appendChild(tw);
+    var nt = 'Operational profit is the MIS "net profit from operations". Rent / storage income is the storage facility income. Total income is the two together. It equals the published PBT for 2024-25 and 2025-26. For 2023-24 the published PBT is lower than the two added together, and the published figures do not say why.';
+    if (!isCur) nt += ' ^ December is the October-December quarter less October and November. The published monthly figures stop at November, so January to March is one quarter row. Tap a row to see that month above.';
+    else nt += ' Tap a row to see that month above.';
+    tc._p.appendChild(h('p', 'note', nt)); v.appendChild(tc);
+
+    var yc = card2('Year by year', 'Full years, and the current year against the same months last year');
+    var tw2 = h('div', 'tw'), t2 = h('table'), th2 = h('thead'), tr2 = h('tr'); ['Year', 'Op. profit', 'Trend', 'Rent / storage', 'Trend', 'Total income', 'Trend'].forEach(function (x) { tr2.appendChild(h('th', '', x)); }); th2.appendChild(tr2); t2.appendChild(th2); var tb2 = h('tbody');
+    var yTot = function (y) { if (!fyHasEntries(y)) { var pa = mval(y, 'npo', 'fy'), pb = mval(y, 'storage', 'fy'); return pa === null || pb === null ? null : { npo: pa, stor: pb, keys: [], part: false }; } var rs = incRows(y), c = fyHasEntries(y), a = 0, b = 0, n = 0, keys = []; rs.forEach(function (r) { if (r.npo !== null && r.stor !== null) { a += r.npo; b += r.stor; n++; keys.push(r.k); } }); return n ? { npo: a, stor: b, keys: keys, part: c && n < 12 } : null; };
+    yrs.forEach(function (y, i) {
+      var T = yTot(y), P = i > 0 ? yTot(yrs[i - 1]) : null, cmp = null; if (T && P) { if (T.part) { var pr = incRows(yrs[i - 1]), a2 = 0, b2 = 0, ok = true; T.keys.forEach(function (k) { var r = byK(pr, k); if (!r || r.npo === null || r.stor === null) ok = false; else { a2 += r.npo; b2 += r.stor; } }); cmp = ok ? { npo: a2, stor: b2 } : null; } else cmp = P; }
+      var row = h('tr', y === fy ? 'tot' : ''); row.appendChild(h('td', '', y + (T && T.part ? '*' : '')));
+      if (!T) { for (var k = 0; k < 6; k++) row.appendChild(h('td', '', 'n/a')); tb2.appendChild(row); return; }
+      var tt = T.npo + T.stor, ct = cmp ? cmp.npo + cmp.stor : null; row.appendChild(cellN(T.npo)); var d1 = pctc(T.npo, cmp ? cmp.npo : null); row.appendChild(h('td', d1[1], d1[0])); row.appendChild(cellN(T.stor)); var d2 = pctc(T.stor, cmp ? cmp.stor : null); row.appendChild(h('td', d2[1], d2[0])); row.appendChild(cellN(tt)); var d3 = pctc(tt, ct); row.appendChild(h('td', d3[1], d3[0])); tb2.appendChild(row);
+    });
+    t2.className = 'tinc'; t2.appendChild(tb2); tw2.appendChild(t2); yc._p.appendChild(tw2);
+    yc._p.appendChild(h('p', 'note', '* Part year: April to ' + (curY ? SHORT[incRows(curY).filter(function (r) { return r.m; }).pop().m - 1] : '') + ', compared with the same months of the previous year. n/m means the earlier figure is zero or a loss, so a percentage is not meaningful. The earliest year (2023-24) has no earlier year to compare with in this app. Full-year figures for the published years exclude months not yet reported.'));
+    v.appendChild(yc);
+  }
+
   /* ---------- shell ---------- */
-  var VIEWS = { in: null, out: renderOut, yr: renderYr, data: renderData, cost: renderCost, more: renderMore };
+  var VIEWS = { in: null, out: renderOut, yr: renderYr, data: renderData, inc: renderInc, cost: renderCost, more: renderMore };
   function render() {
     document.querySelectorAll('.view').forEach(function (e) { e.classList.toggle('on', e.id === 'v-' + state.tab); });
     document.querySelectorAll('nav.tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false'); });

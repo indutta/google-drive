@@ -104,3 +104,5 @@ td.sum,th.sum{font-weight:600}
 .cost-card>summary{align-items:flex-start}
 nav.tabs button{font-size:.66rem}
 tr[style*="pointer"]:active td{background:var(--bg)}
+.tinc td:first-child,.tinc th:first-child{min-width:4.8rem;max-width:7.2rem;white-space:nowrap}
+.tinc td,.tinc th{padding:.5rem .5rem}
