@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -582,13 +582,93 @@
     v.appendChild(c3);
   }
 
+  /* Fixed cost (FC %) statement: reads the optional private data file window.MIS_FC. FC % = line / turnover. */
+  function renderFC(v) {
+    var FC = window.MIS_FC;
+    if (!FC) { v.appendChild(h('div', 'card empty', 'No fixed cost (FC %) statement loaded.')); return; }
+    var YS = FC.years; if (YS.indexOf(state.fcy) < 0) state.fcy = YS[YS.length - 1];
+    var y = state.fcy, yi = YS.indexOf(y), py = YS[yi - 1], TO = FC.turnover, nm = FC.months;
+    var fp = h('section', 'card'), pad = h('div', 'pad'); pad.style.paddingTop = '14px'; pad.style.display = 'grid'; pad.style.gap = '.6rem';
+    pad.appendChild(sel2('fc-y', 'Year', YS.map(function (z) { return [z, z + (nm[z] < 12 ? ' (' + FC.partial + ')' : '')]; }), y, function (x) { state.fcy = x; }));
+    var fl = FC.lines.filter(function (l) { return l.k !== 'm' || true; });
+    if (!fl.some(function (l) { return l.id === state.fcl; })) state.fcl = 'tot';
+    pad.appendChild(sel2('fc-l', 'Cost line for the trend chart', fl.map(function (l) { return [l.id, l.n]; }), state.fcl, function (x) { state.fcl = x; }));
+    pad.appendChild(h('p', 'note', 'FC % is each line as a percentage of turnover. Fixed expenses here are employee costs, repairs and maintenance, administration, selling and other manufacturing expenses, and the fixed demand charge on electricity. Job work and variable electricity sit in variable cost. Tap a row to chart it by year.'));
+    fp.appendChild(pad); v.appendChild(fp);
+
+    var pf = function (x, z) { return x === undefined || x === null ? null : x / TO[z] * 100; };
+    var f2 = function (x) { return x === null || x === undefined ? '-' : fmt(x); };
+    var c1 = card2('Fixed expenses, ' + y, 'Rs. lakh, ' + nm[y] + ' months (' + fmt(TO[y] / nm[y]) + ' turnover a month), turnover ' + fmt(TO[y]));
+    var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr');
+    ['Line', 'Amount', 'FC %', py ? 'vs ' + py.slice(2) + ' (pts)' : ''].forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+    FC.lines.forEach(function (l) {
+      var a = l.v[yi]; var r = h('tr', l.k === 't' ? 'tot' : ''); r.style.cursor = 'pointer'; if (l.id === state.fcl) r.style.outline = '2px solid var(--c1)';
+      var c0 = h('td', '', (l.k === 's' ? '   - ' : '') + l.n + (l.k === 'm' ? ' *' : '')); if (l.k === 's' || l.k === 'm') c0.style.opacity = '.75'; r.appendChild(c0);
+      r.appendChild(h('td', '', f2(a)));
+      var p = pf(a, y), pp = py ? pf(l.v[yi - 1], py) : null; r.appendChild(h('td', '', p === null ? '-' : fmt(p)));
+      var d = p !== null && pp !== null ? p - pp : null; var td = h('td', d === null ? '' : (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : ''), d === null ? '-' : (d > 0 ? '+' : '') + fmt(d)); r.appendChild(td);
+      r.addEventListener('click', function () { state.fcl = l.id; save(); renderData(); }); tb.appendChild(r);
+    });
+    t.appendChild(tb); tw.appendChild(t); c1._p.appendChild(tw); c1._p.appendChild(h('p', 'note', '* Memo: included in variable cost, not in fixed expenses. For fixed expenses, a rise in FC % points is shown in red because it is a cost increase.' + (nm[y] < 12 ? ' ' + y + ' is ' + nm[y] + ' months, so annual-style comparisons use turnover for the same months.' : ''))); v.appendChild(c1);
+
+    var ln = fl.filter(function (l) { return l.id === state.fcl; })[0], c2 = card2('FC % by year: ' + ln.n, 'Line as a percentage of turnover');
+    var hb = h('div', 'chart'), bx = readoutBox(); c2._p.appendChild(hb); c2._p.appendChild(bx);
+    gbars(hb, bx, YS.map(function (z) { return z.slice(2); }), [{ n: 'FC %', c: 'var(--c1)', v: YS.map(function (z, i) { return pf(ln.v[i], z); }) }]);
+    var tw2 = h('div', 'tw'), t2 = h('table'), th2 = h('thead'), tr2 = h('tr'); ['Year', 'Amount', 'FC %', 'Turnover'].forEach(function (x) { tr2.appendChild(h('th', '', x)); }); th2.appendChild(tr2); t2.appendChild(th2); var tb2 = h('tbody');
+    YS.forEach(function (z, i) { var r = h('tr', z === y ? 'tot' : ''); r.appendChild(h('td', '', z + (nm[z] < 12 ? '*' : ''))); r.appendChild(h('td', '', f2(ln.v[i]))); r.appendChild(h('td', '', f2(pf(ln.v[i], z)))); r.appendChild(h('td', '', fmt(TO[z]))); tb2.appendChild(r); });
+    t2.appendChild(tb2); tw2.appendChild(t2); c2._p.appendChild(tw2); v.appendChild(c2);
+
+    var c3 = card2('Contribution, fixed expenses and net contribution', 'All years side by side, Rs. lakh');
+    var tw3 = h('div', 'tw'), t3 = h('table'), th3 = h('thead'), tr3 = h('tr'); tr3.appendChild(h('th', '', 'Particulars')); YS.forEach(function (z) { tr3.appendChild(h('th', '', z.slice(2) + (nm[z] < 12 ? '*' : ''))); }); th3.appendChild(tr3); t3.appendChild(th3); var tb3 = h('tbody');
+    var rowS = function (label, arr, cls, pcts) { var r = h('tr', cls || ''); r.appendChild(h('td', '', label)); YS.forEach(function (z, i) { r.appendChild(h('td', '', pcts ? (arr[i] === undefined ? '-' : fmt(arr[i] / TO[z] * 100) + '%') : f2(arr[i]))); }); tb3.appendChild(r); };
+    rowS('Turnover', YS.map(function (z) { return TO[z]; })); rowS('Contribution (cost sheet)', FC.sum.cs); rowS('Other income adjustment', FC.sum.oi); rowS('Total contribution', FC.sum.con, 'tot');
+    rowS('Fixed expenses', FC.sum.fx); rowS('Abnormal expenses', FC.sum.ab); rowS('Net contribution', FC.sum.net, 'tot');
+    rowS('Contribution % of turnover', FC.sum.con, '', true); rowS('Fixed expenses FC %', FC.sum.fx, '', true); rowS('Net contribution % of turnover', FC.sum.net, 'tot', true);
+    t3.appendChild(tb3); tw3.appendChild(t3); c3._p.appendChild(tw3);
+    var hb3 = h('div', 'chart'), bx3 = readoutBox(); c3._p.appendChild(legendY(null, [{ n: 'Total contribution', c: 'var(--c1)' }, { n: 'Fixed expenses', c: 'var(--c2)' }, { n: 'Net contribution', c: 'var(--c3)' }])); c3._p.appendChild(hb3); c3._p.appendChild(bx3);
+    gbars(hb3, bx3, YS.map(function (z) { return z.slice(2); }), [{ n: 'Total contribution', c: 'var(--c1)', v: FC.sum.con }, { n: 'Fixed expenses', c: 'var(--c2)', v: FC.sum.fx }, { n: 'Net contribution', c: 'var(--c3)', v: FC.sum.net }]);
+    c3._p.appendChild(h('p', 'note', '* ' + y.slice(0, 0) + FC.partialNote)); v.appendChild(c3);
+
+    var cu = FC.cust[y] || [];
+    var c4 = card2('Customer contribution, ' + y, 'Rs. lakh, with share of the total and turnover');
+    var tw4 = h('div', 'tw'), t4 = h('table'), th4 = h('thead'), tr4 = h('tr'); ['Customer', 'Contribution', '% of total'].forEach(function (x) { tr4.appendChild(h('th', '', x)); }); th4.appendChild(tr4); t4.appendChild(th4); var tb4 = h('tbody');
+    cu.forEach(function (r0) { var r = h('tr'); r.appendChild(h('td', '', r0[0])); r.appendChild(h('td', '', f2(r0[1]))); r.appendChild(h('td', '', r0[2] === null ? '-' : fmt(r0[2]))); tb4.appendChild(r); });
+    [['Total (cost sheet)', FC.sum.cs[yi], null, 'tot'], ['Other income adjustment', FC.sum.oi[yi], null, ''], ['Total contribution', FC.sum.con[yi], null, 'tot']].forEach(function (x) { var r = h('tr', x[3]); r.appendChild(h('td', '', x[0])); r.appendChild(h('td', '', f2(x[1]))); r.appendChild(h('td', '', '')); tb4.appendChild(r); });
+    t4.appendChild(tb4); tw4.appendChild(t4); c4._p.appendChild(tw4); v.appendChild(c4);
+
+    var c5 = card2('Customer share of contribution by year', '% of the cost-sheet total');
+    var tw5 = h('div', 'tw'), t5 = h('table'), th5 = h('thead'), tr5 = h('tr'); tr5.appendChild(h('th', '', 'Customer')); YS.forEach(function (z) { tr5.appendChild(h('th', '', z.slice(2))); }); th5.appendChild(tr5); t5.appendChild(th5); var tb5 = h('tbody');
+    FC.customers.forEach(function (cn) { var r = h('tr'); r.appendChild(h('td', '', cn)); YS.forEach(function (z) { var f = (FC.cust[z] || []).filter(function (q) { return q[0] === cn; })[0]; r.appendChild(h('td', '', f && f[2] !== null ? fmt(f[2]) : '-')); }); tb5.appendChild(r); });
+    t5.appendChild(tb5); tw5.appendChild(t5); c5._p.appendChild(tw5); v.appendChild(c5);
+
+    var c6 = card2('Other details, ' + y, 'Rs. lakh, and as a multiple of turnover');
+    var tw6 = h('div', 'tw'), t6 = h('table'), th6 = h('thead'), tr6 = h('tr'); ['Item', 'Amount', 'x turnover'].forEach(function (x) { tr6.appendChild(h('th', '', x)); }); th6.appendChild(tr6); t6.appendChild(th6); var tb6 = h('tbody');
+    FC.other.forEach(function (o) { var a = o.v[yi]; var r = h('tr'); r.appendChild(h('td', '', o.n)); r.appendChild(h('td', '', f2(a))); r.appendChild(h('td', '', a === undefined ? '-' : (a / TO[y]).toFixed(2))); tb6.appendChild(r); });
+    var inv = FC.other.filter(function (o) { return o.id === 'invg'; })[0], col = FC.other.filter(function (o) { return o.id === 'coll'; })[0], mc = FC.other.filter(function (o) { return o.id === 'matc'; })[0], ms = FC.other.filter(function (o) { return o.id === 'mats'; })[0];
+    if (inv && col) { var r = h('tr', 'tot'); r.appendChild(h('td', '', 'Collections as % of invoicing with GST')); r.appendChild(h('td', '', fmt(col.v[yi] / inv.v[yi] * 100) + '%')); r.appendChild(h('td', '')); tb6.appendChild(r); }
+    if (mc && ms) { var r2 = h('tr', 'tot'); r2.appendChild(h('td', '', 'Materials consumed as % of sales')); r2.appendChild(h('td', '', fmt(mc.v[yi] / ms.v[yi] * 100) + '%')); r2.appendChild(h('td', '')); tb6.appendChild(r2); }
+    t6.appendChild(tb6); tw6.appendChild(t6); c6._p.appendChild(tw6); v.appendChild(c6);
+
+    if (FC.recon && y === FC.recon.year) {
+      var T = ytd(12), n = 0; for (var m = 1; m <= 12; m++) if (hasMonth(state.fy, m)) n++;
+      if (n && state.fy === FC.recon.year) {
+        var c7 = card2('Check against the MIS in this app', 'Statement ' + FC.partial + ' compared with the monthly MIS entered, ' + n + ' months');
+        var tw7 = h('div', 'tw'), t7 = h('table'), th7 = h('thead'), tr7 = h('tr'); ['Line', 'Statement', 'MIS', 'Difference'].forEach(function (x) { tr7.appendChild(h('th', '', x)); }); th7.appendChild(tr7); t7.appendChild(th7); var tb7 = h('tbody');
+        var get = function (id) { var l = FC.lines.filter(function (q) { return q.id === id; })[0]; return l ? l.v[yi] : 0; };
+        [['Employee costs vs salary and wages', get('emp'), T.sal], ['Repairs and maintenance', get('rep'), T.rep], ['Administration, selling, other mfg vs MIS admin + other mfg + selling', get('adm'), T.adm + T.omo + T.sell], ['Fixed demand charge vs fixed power', get('dem'), T.powf], ['Total fixed expenses', get('tot'), T.tfc], ['Total contribution vs MIS contribution', FC.sum.con[yi], T.contr], ['Net contribution vs PBT', FC.sum.net[yi], T.pbt]].forEach(function (x, i) { var r = h('tr', i === 4 || i === 6 ? 'tot' : ''); r.appendChild(h('td', '', x[0])); r.appendChild(h('td', '', fmt(x[1]))); r.appendChild(h('td', '', fmt(x[2]))); var d = x[1] - x[2]; r.appendChild(h('td', Math.abs(d) > 1 ? 'neg' : '', (d > 0 ? '+' : '') + fmt(d))); tb7.appendChild(r); });
+        t7.appendChild(tb7); tw7.appendChild(t7); c7.appendChild(h('div')); c7._p.appendChild(tw7); c7._p.appendChild(h('p', 'note', 'The statement is struck on a cost-sheet basis and the MIS on a ledger basis, so line groupings and timing differ. Differences above 1 lakh are in red. PBT is after the deferred revenue expense.')); v.appendChild(c7);
+      }
+    }
+  }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
     var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
-    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
     vc.appendChild(vp); v.appendChild(vc);
     if (state.dv === 'items') { renderItems(v); return; }
     if (state.dv === 'growth') { renderGrowth(v); return; }
+    if (state.dv === 'fc') { renderFC(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
