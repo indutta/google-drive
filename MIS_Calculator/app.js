@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot', cxy: '', cxc: 'all' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -661,14 +661,60 @@
     }
   }
 
+  /* Capex history and plan: reads the optional private data file window.MIS_CAPEX. Amounts in Rs. lakh. */
+  function renderCapex(v) {
+    var CX = window.MIS_CAPEX;
+    if (!CX) { v.appendChild(h('div', 'card empty', 'No capex data loaded.')); return; }
+    var YS = CX.years; if (YS.indexOf(state.cxy) < 0) state.cxy = YS[YS.length - 2] || YS[0];
+    var y = state.cxy, yi = YS.indexOf(y), f2 = function (x) { return x === null || x === undefined ? '-' : fmt(x); };
+    var fp = h('section', 'card'), pad = h('div', 'pad'); pad.style.paddingTop = '14px'; pad.style.display = 'grid'; pad.style.gap = '.6rem';
+    pad.appendChild(sel2('cx-y', 'Year for the item list', YS.map(function (z) { return [z, z + (CX.partial[z] ? ' (' + CX.partial[z] + ')' : '')]; }), y, function (x) { state.cxy = x; }));
+    var cls = []; CX.items[y].forEach(function (it) { if (cls.indexOf(it[0]) < 0) cls.push(it[0]); });
+    if (state.cxc !== 'all' && cls.indexOf(state.cxc) < 0) state.cxc = 'all';
+    pad.appendChild(sel2('cx-c', 'Asset class', [['all', 'All classes']].concat(cls.map(function (c) { return [c, c]; })), state.cxc, function (x) { state.cxc = x; }));
+    pad.appendChild(h('p', 'note', 'Rs. lakh. Net additions are from the consolidated schedule and can include transfers and adjustments. The item list is from the detailed schedule for the year, so its total can differ from the net additions. Tap a class row to filter the item list.'));
+    fp.appendChild(pad); v.appendChild(fp);
+
+    var c1 = card2('Net additions by asset class', 'Fixed assets and capital work in progress');
+    var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); tr.appendChild(h('th', '', 'Class')); YS.forEach(function (z) { tr.appendChild(h('th', '', z.slice(2) + (CX.partial[z] ? '*' : ''))); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+    CX.classes.forEach(function (c) { var r = h('tr'); r.style.cursor = 'pointer'; r.appendChild(h('td', '', c.n)); YS.forEach(function (z, i) { r.appendChild(h('td', c.v[i] !== null && c.v[i] < 0 ? 'neg' : '', f2(c.v[i]))); }); r.addEventListener('click', function () { if (CX.items[y].some(function (it) { return it[0] === c.n; })) { state.cxc = c.n; save(); renderData(); } }); tb.appendChild(r); });
+    var rt = h('tr', 'tot'); rt.appendChild(h('td', '', 'Total net additions')); YS.forEach(function (z, i) { rt.appendChild(h('td', '', f2(CX.total[i]))); }); tb.appendChild(rt);
+    var rs = h('tr'); rs.appendChild(h('td', '', 'Capex % of net sales')); YS.forEach(function (z, i) { rs.appendChild(h('td', '', CX.sales[i] ? fmt(CX.total[i] / CX.sales[i] * 100) + '%' : '-')); }); tb.appendChild(rs);
+    var rg = h('tr'); rg.appendChild(h('td', '', 'Change on previous year')); YS.forEach(function (z, i) { var p = i > 0 && !CX.partial[z] && CX.total[i - 1] > 0 ? (CX.total[i] / CX.total[i - 1] - 1) * 100 : null; rg.appendChild(h('td', '', p === null ? 'n/a' : (p > 0 ? '+' : '') + fmt(p) + '%')); }); tb.appendChild(rg);
+    t.appendChild(tb); tw.appendChild(t); c1._p.appendChild(tw);
+    var hb = h('div', 'chart'), bx = readoutBox(); c1._p.appendChild(hb); c1._p.appendChild(bx);
+    gbars(hb, bx, YS.map(function (z) { return z.slice(2) + (CX.partial[z] ? '*' : ''); }), [{ n: 'Net additions', c: 'var(--c1)', v: CX.total }]);
+    c1._p.appendChild(h('p', 'note', '* part year. Negative figures are adjustments netted in the year. ' + CX.salesNote)); v.appendChild(c1);
+
+    var items = CX.items[y].filter(function (it) { return state.cxc === 'all' || it[0] === state.cxc; }).slice().sort(function (a, b) { return b[2] - a[2]; });
+    var tot = items.reduce(function (s2, it) { return s2 + it[2]; }, 0);
+    var c2 = card2('Items, ' + y + (state.cxc === 'all' ? '' : ': ' + state.cxc), items.length + ' items, total ' + fmt(tot) + '. ' + CX.basis[y]);
+    var tw2 = h('div', 'tw'), t2 = h('table'), th2 = h('thead'), tr2 = h('tr'); ['Item', 'Class', 'Rs. lakh', '% of list'].forEach(function (x) { tr2.appendChild(h('th', '', x)); }); th2.appendChild(tr2); t2.appendChild(th2); var tb2 = h('tbody');
+    items.forEach(function (it) { var r = h('tr'); r.appendChild(h('td', '', it[1])); r.appendChild(h('td', '', it[0])); r.appendChild(h('td', '', f2(it[2]))); r.appendChild(h('td', '', tot ? fmt(it[2] / tot * 100) + '%' : '-')); tb2.appendChild(r); });
+    var rt2 = h('tr', 'tot'); rt2.appendChild(h('td', '', 'Total')); rt2.appendChild(h('td', '', '')); rt2.appendChild(h('td', '', f2(tot))); rt2.appendChild(h('td', '', '')); tb2.appendChild(rt2);
+    t2.appendChild(tb2); tw2.appendChild(t2); c2._p.appendChild(tw2); v.appendChild(c2);
+
+    var c3 = card2('Planned capex', 'Estimates in the schedule, Rs. lakh');
+    var tw3 = h('div', 'tw'), t3 = h('table'), th3 = h('thead'), tr3 = h('tr'); ['Phase', 'Item', 'Rs. lakh'].forEach(function (x) { tr3.appendChild(h('th', '', x)); }); th3.appendChild(tr3); t3.appendChild(th3); var tb3 = h('tbody'), sums = {};
+    CX.plan.forEach(function (p) { sums[p[0]] = (sums[p[0]] || 0) + p[2]; var r = h('tr'); r.appendChild(h('td', '', p[0])); r.appendChild(h('td', '', p[1])); r.appendChild(h('td', '', f2(p[2]))); tb3.appendChild(r); });
+    var all = 0; Object.keys(sums).forEach(function (k) { all += sums[k]; var r = h('tr', 'tot'); r.appendChild(h('td', '', k + ' total')); r.appendChild(h('td', '', '')); r.appendChild(h('td', '', f2(sums[k]))); tb3.appendChild(r); });
+    var ra = h('tr', 'tot'); ra.appendChild(h('td', '', 'All phases')); ra.appendChild(h('td', '', '')); ra.appendChild(h('td', '', f2(all))); tb3.appendChild(ra);
+    t3.appendChild(tb3); tw3.appendChild(t3); c3._p.appendChild(tw3);
+    var T = ytd(12), sc = CX.compare; if (sc && hasMonth(state.fy, 1)) { c3._p.appendChild(h('p', 'note', 'Against the MIS in this app (' + state.fy + ' year to date): the plan is ' + (all / (T.pbt || 1)).toFixed(1) + ' times profit before tax (' + fmt(T.pbt) + ') and ' + (all / (T.npo || 1)).toFixed(1) + ' times net profit from operations (' + fmt(T.npo) + '). The monthly MIS carries no depreciation or interest.')); }
+    v.appendChild(c3);
+
+    var c4 = card2('To reconcile with Accounts', ''); CX.notes.forEach(function (n) { c4._p.appendChild(h('p', 'note', n)); }); v.appendChild(c4);
+  }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
     var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
-    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement'], ['cx', 'Capex history and plan']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
     vc.appendChild(vp); v.appendChild(vc);
     if (state.dv === 'items') { renderItems(v); return; }
     if (state.dv === 'growth') { renderGrowth(v); return; }
     if (state.dv === 'fc') { renderFC(v); return; }
+    if (state.dv === 'cx') { renderCapex(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
