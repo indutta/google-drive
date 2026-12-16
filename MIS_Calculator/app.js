@@ -662,22 +662,23 @@
   }
 
   /* Capex history and plan: reads the optional private data file window.MIS_CAPEX. Amounts in Rs. lakh. */
-  function renderCapex(v) {
+  function renderCapex(v, redraw) {
+    redraw = redraw || renderData;
     var CX = window.MIS_CAPEX;
     if (!CX) { v.appendChild(h('div', 'card empty', 'No capex data loaded.')); return; }
     var YS = CX.years; if (YS.indexOf(state.cxy) < 0) state.cxy = YS[YS.length - 2] || YS[0];
     var y = state.cxy, yi = YS.indexOf(y), f2 = function (x) { return x === null || x === undefined ? '-' : fmt(x); };
     var fp = h('section', 'card'), pad = h('div', 'pad'); pad.style.paddingTop = '14px'; pad.style.display = 'grid'; pad.style.gap = '.6rem';
-    pad.appendChild(sel2('cx-y', 'Year for the item list', YS.map(function (z) { return [z, z + (CX.partial[z] ? ' (' + CX.partial[z] + ')' : '')]; }), y, function (x) { state.cxy = x; }));
+    pad.appendChild(sel2('cx-y', 'Year for the item list', YS.map(function (z) { return [z, z + (CX.partial[z] ? ' (' + CX.partial[z] + ')' : '')]; }), y, function (x) { state.cxy = x; }, redraw));
     var cls = []; CX.items[y].forEach(function (it) { if (cls.indexOf(it[0]) < 0) cls.push(it[0]); });
     if (state.cxc !== 'all' && cls.indexOf(state.cxc) < 0) state.cxc = 'all';
-    pad.appendChild(sel2('cx-c', 'Asset class', [['all', 'All classes']].concat(cls.map(function (c) { return [c, c]; })), state.cxc, function (x) { state.cxc = x; }));
+    pad.appendChild(sel2('cx-c', 'Asset class', [['all', 'All classes']].concat(cls.map(function (c) { return [c, c]; })), state.cxc, function (x) { state.cxc = x; }, redraw));
     pad.appendChild(h('p', 'note', 'Rs. lakh. Net additions are from the consolidated schedule and can include transfers and adjustments. The item list is from the detailed schedule for the year, so its total can differ from the net additions. Tap a class row to filter the item list.'));
     fp.appendChild(pad); v.appendChild(fp);
 
     var c1 = card2('Net additions by asset class', 'Fixed assets and capital work in progress');
     var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr'); tr.appendChild(h('th', '', 'Class')); YS.forEach(function (z) { tr.appendChild(h('th', '', z.slice(2) + (CX.partial[z] ? '*' : ''))); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
-    CX.classes.forEach(function (c) { var r = h('tr'); r.style.cursor = 'pointer'; r.appendChild(h('td', '', c.n)); YS.forEach(function (z, i) { r.appendChild(h('td', c.v[i] !== null && c.v[i] < 0 ? 'neg' : '', f2(c.v[i]))); }); r.addEventListener('click', function () { if (CX.items[y].some(function (it) { return it[0] === c.n; })) { state.cxc = c.n; save(); renderData(); } }); tb.appendChild(r); });
+    CX.classes.forEach(function (c) { var r = h('tr'); r.style.cursor = 'pointer'; r.appendChild(h('td', '', c.n)); YS.forEach(function (z, i) { r.appendChild(h('td', c.v[i] !== null && c.v[i] < 0 ? 'neg' : '', f2(c.v[i]))); }); r.addEventListener('click', function () { if (CX.items[y].some(function (it) { return it[0] === c.n; })) { state.cxc = c.n; save(); redraw(); } }); tb.appendChild(r); });
     var rt = h('tr', 'tot'); rt.appendChild(h('td', '', 'Total net additions')); YS.forEach(function (z, i) { rt.appendChild(h('td', '', f2(CX.total[i]))); }); tb.appendChild(rt);
     var rs = h('tr'); rs.appendChild(h('td', '', 'Capex % of net sales')); YS.forEach(function (z, i) { rs.appendChild(h('td', '', CX.sales[i] ? fmt(CX.total[i] / CX.sales[i] * 100) + '%' : '-')); }); tb.appendChild(rs);
     var rg = h('tr'); rg.appendChild(h('td', '', 'Change on previous year')); YS.forEach(function (z, i) { var p = i > 0 && !CX.partial[z] && CX.total[i - 1] > 0 ? (CX.total[i] / CX.total[i - 1] - 1) * 100 : null; rg.appendChild(h('td', '', p === null ? 'n/a' : (p > 0 ? '+' : '') + fmt(p) + '%')); }); tb.appendChild(rg);
@@ -706,15 +707,16 @@
     var c4 = card2('To reconcile with Accounts', ''); CX.notes.forEach(function (n) { c4._p.appendChild(h('p', 'note', n)); }); v.appendChild(c4);
   }
 
+  function renderCapexTab() { var v = $('#v-cx'); v.replaceChildren(); renderCapex(v, renderCapexTab); }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
     var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
-    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement'], ['cx', 'Capex history and plan']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
     vc.appendChild(vp); v.appendChild(vc);
     if (state.dv === 'items') { renderItems(v); return; }
     if (state.dv === 'growth') { renderGrowth(v); return; }
     if (state.dv === 'fc') { renderFC(v); return; }
-    if (state.dv === 'cx') { renderCapex(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
@@ -856,7 +858,7 @@
     var now = costNow();
     var sc = h('section', 'card'), sp = h('div', 'pad'); sp.style.paddingTop = '14px'; sp.style.display = 'grid'; sp.style.gap = '.5rem';
     sp.appendChild(h('div', 'sub', 'Related views in the Data tab'));
-    [['cx', 'Capex history and plan', window.MIS_CAPEX], ['fc', 'Fixed cost (FC %) statement', window.MIS_FC]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
+    [['fc', 'Fixed cost (FC %) statement', window.MIS_FC]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
     if (sp.children.length > 1) { sc.appendChild(sp); v.appendChild(sc); }
     var fc = h('section', 'card'); var fp = h('div', 'pad'); fp.style.paddingTop = '14px';
     var opts = [['all', 'All check points']].concat(COST.rows.map(function (r, i) { return [r.k, (i + 1) + '. ' + r.label]; }));
@@ -963,7 +965,7 @@
   }
 
   /* ---------- shell ---------- */
-  var VIEWS = { in: null, out: renderOut, yr: renderYr, data: renderData, inc: renderInc, cost: renderCost, more: renderMore };
+  var VIEWS = { in: null, out: renderOut, yr: renderYr, data: renderData, inc: renderInc, cost: renderCost, cx: renderCapexTab, more: renderMore };
   function render() {
     document.querySelectorAll('.view').forEach(function (e) { e.classList.toggle('on', e.id === 'v-' + state.tab); });
     document.querySelectorAll('nav.tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false'); });

@@ -102,7 +102,7 @@ td.sum,th.sum{font-weight:600}
 .pill.ok{color:var(--good);border-color:var(--good)}.pill.good{color:var(--good);border-color:var(--good)}
 .pill.good{background:color-mix(in srgb,var(--good) 10%,transparent)}.pill.bad{color:var(--bad);border-color:var(--bad)}.pill.warn{color:var(--warn);border-color:var(--warn)}
 .cost-card>summary{align-items:flex-start}
-nav.tabs button{font-size:.66rem}
+nav.tabs button{font-size:.62rem}
 tr[style*="pointer"]:active td{background:var(--bg)}
 .tinc td:first-child,.tinc th:first-child{min-width:4.8rem;max-width:7.2rem;white-space:nowrap}
 .tinc td,.tinc th{padding:.5rem .5rem}
