@@ -1,7 +1,6 @@
 {
   "name": "MIS Calc",
   "short_name": "MIS Calc",
-  "short_name": "MIS Calc",
   "description": "Monthly MIS calculator for HO Accounts",
   "start_url": "./index.html",
   "scope": "./",
