@@ -854,6 +854,10 @@
   function renderCost() {
     var v = $('#v-cost'); v.replaceChildren(); if (!COST) { v.appendChild(h('div', 'card empty', 'Cost check points are not loaded.')); return; }
     var now = costNow();
+    var sc = h('section', 'card'), sp = h('div', 'pad'); sp.style.paddingTop = '14px'; sp.style.display = 'grid'; sp.style.gap = '.5rem';
+    sp.appendChild(h('div', 'sub', 'Related views in the Data tab'));
+    [['cx', 'Capex history and plan', window.MIS_CAPEX], ['fc', 'Fixed cost (FC %) statement', window.MIS_FC]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
+    if (sp.children.length > 1) { sc.appendChild(sp); v.appendChild(sc); }
     var fc = h('section', 'card'); var fp = h('div', 'pad'); fp.style.paddingTop = '14px';
     var opts = [['all', 'All check points']].concat(COST.rows.map(function (r, i) { return [r.k, (i + 1) + '. ' + r.label]; }));
     fp.appendChild(sel2('cost-sel', 'Select a check point', opts, state.cs, function (x) { state.cs = x; }, renderCost)); 
