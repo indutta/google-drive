@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot', cxy: '', cxc: 'all' };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot', cxy: '', cxc: 'all', dfb: 'booked', dfn: 12 };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -709,14 +709,86 @@
 
   function renderCapexTab() { var v = $('#v-cx'); v.replaceChildren(); renderCapex(v, renderCapexTab); }
 
+  /* ---------- deferred revenue expenditure: booked vs spread, effect on profit ---------- */
+  function fcNote(tot) {
+    var FC = window.MIS_FC, base = 'Does this expense belong in employee cost? ';
+    if (!FC || !FC.recon || !FC.lines) return base + 'Compare the fixed cost (FC %) statement with the MIS salary and wages to see if the gap equals this expense.';
+    var yi = FC.years ? FC.years.indexOf(FC.recon.year) : -1; var l = FC.lines.filter(function (q) { return q.id === 'emp'; })[0];
+    if (!l || yi < 0 || state.fy !== FC.recon.year) return base + 'Compare the fixed cost (FC %) statement with the MIS salary and wages to see if the gap equals this expense.';
+    var T = ytd(12), gap = l.v[yi] - T.sal, same = Math.abs(gap - tot.defr) < 0.02;
+    return 'The statement of fixed costs (FC %) shows employee costs of ' + fmt(l.v[yi]) + ', against MIS salary and wages of ' + fmt(T.sal) + ': a gap of ' + fmt(gap) + '. ' + (same ? 'That equals this deferred expense, so it is probably an employee cost such as a wage settlement or bonus. Please confirm.' : 'This deferred expense is ' + fmt(tot.defr) + ', so the gap is not fully explained by it.');
+  }
+
+  function renderDeferred(v) {
+    var fy = state.fy, rows = [], tot = { net: 0, npo: 0, defr: 0, stor: 0, pbtA: 0, n: 0 };
+    for (var m = 1; m <= 12; m++) {
+      var d = (state.data[fy] || {})[m]; if (!d || !hasData(d)) continue;
+      var L = calc(m, fy); rows.push({ m: m, net: L.net, npo: L.npo, defr: L.defr || 0, stor: L.stor, pbt: L.pbt });
+      tot.net += L.net; tot.npo += L.npo; tot.defr += L.defr || 0; tot.stor += L.stor; tot.pbtA += L.pbt; tot.n++;
+    }
+    if (!rows.length) { v.appendChild(h('div', 'card empty', 'No months entered yet.')); return; }
+    var n = tot.n, isSpread = state.dfb !== 'booked';
+    var months = state.dfb === 'ytd' ? n : (state.dfn || 12);
+    var per = tot.defr / (months || 1);
+    /* option card */
+    var oc = card2('Deferred expenditure option', 'How the deferred revenue expense is charged to profit'); var op = oc._p; op.style.display = 'grid'; op.style.gap = '.6rem';
+    op.appendChild(sel2('df-b', 'Charge basis', [['booked', 'As booked in the MIS (charged in the month booked)'], ['ytd', 'Spread evenly over the ' + n + ' months entered'], ['n', 'Spread evenly over a number of months you choose']], state.dfb, function (x) { state.dfb = x; }));
+    if (state.dfb === 'n') op.appendChild(sel2('df-n', 'Spread over', [[6, '6 months'], [12, '12 months (full year)'], [18, '18 months'], [24, '24 months'], [36, '36 months']].map(function (q) { return [String(q[0]), q[1]]; }), String(state.dfn), function (x) { state.dfn = +x; }));
+    v.appendChild(oc);
+
+    /* key figures */
+    var k = h('div', 'kpis');
+    function kp(label, val, note, wide, neg) { var c = h('div', 'kpi' + (wide ? ' wide' : '')); c.appendChild(h('div', 'l', label)); c.appendChild(h('div', 'v' + (neg ? ' neg' : ''), val)); if (note) c.appendChild(h('div', 'n', note)); k.appendChild(c); }
+    var charged = isSpread ? per * Math.min(n, months) : tot.defr;
+    var pbtBefore = tot.pbtA + tot.defr, pbtAfter = pbtBefore - charged;
+    kp('Deferred expense booked', fmt(tot.defr), 'Apr to ' + SHORT[rows[rows.length - 1].m - 1] + ' ' + fy, false);
+    kp('% of net sales', tot.net ? (tot.defr / tot.net * 100).toFixed(2) + '%' : 'n/a', 'of ' + fmt(tot.net), false);
+    kp('% of operational profit', tot.npo > 0 ? (tot.defr / tot.npo * 100).toFixed(1) + '%' : 'n/m', 'of ' + fmt(tot.npo), false);
+    kp('PBT before deferred expense', fmt(pbtBefore), '', false);
+    kp('PBT charged on this basis', fmt(pbtAfter), isSpread ? 'charge of ' + fmt(charged) + ' over the months entered' : 'as booked', true, pbtAfter < 0);
+    v.appendChild(k);
+
+    /* month table */
+    var tc = card2('Month by month', isSpread ? 'Charge shown on the basis chosen above' : 'As booked'); var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr');
+    ['Month', 'Net sales', 'Op. profit', 'Deferred (booked)', 'Cumulative', '% of sales', 'PBT before', 'PBT charged'].forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody'), cum = 0, cumC = 0;
+    rows.forEach(function (r, i) {
+      cum += r.defr; var ch = isSpread ? per : r.defr; cumC += ch; var before = r.pbt + r.defr, row = h('tr');
+      row.appendChild(h('td', '', SHORT[r.m - 1]));
+      [r.net, r.npo, r.defr, cum].forEach(function (x) { row.appendChild(h('td', x < -0.005 ? 'neg' : '', fmt(x))); });
+      row.appendChild(h('td', '', r.net ? (r.defr / r.net * 100).toFixed(2) + '%' : 'n/a'));
+      row.appendChild(h('td', before < -0.005 ? 'neg' : '', fmt(before)));
+      row.appendChild(h('td', before - ch < -0.005 ? 'neg' : '', fmt(before - ch)));
+      tb.appendChild(row);
+    });
+    var trw = h('tr', 'tot'); trw.appendChild(h('td', '', 'Total')); [tot.net, tot.npo, tot.defr, tot.defr].forEach(function (x) { trw.appendChild(h('td', '', fmt(x))); });
+    trw.appendChild(h('td', '', tot.net ? (tot.defr / tot.net * 100).toFixed(2) + '%' : 'n/a')); trw.appendChild(h('td', '', fmt(pbtBefore))); trw.appendChild(h('td', '', fmt(pbtAfter))); tb.appendChild(trw);
+    t.appendChild(tb); tw.appendChild(t); tc._p.appendChild(tw); v.appendChild(tc);
+
+    /* chart */
+    var cc = card2('Deferred expense by month', 'Rs. lakh, as booked'); var hb = h('div', 'chart'), bx = readoutBox(); cc._p.appendChild(hb); cc._p.appendChild(bx); v.appendChild(cc);
+    gbars(hb, bx, rows.map(function (r) { return SHORT[r.m - 1]; }), [{ n: 'Deferred expense', c: 'var(--c2)', v: rows.map(function (r) { return r.defr; }) }]);
+
+    /* reconciliation and notes */
+    var rc = card2('What to check with Accounts', ''); var rp = rc._p;
+    var notes = [
+      'Is it revenue or capital? Deferred revenue expense is cost already paid that is charged to profit over later months. Ask Accounts what it is, over how many months it will be written off, and from which month.',
+      fcNote(tot),
+      'The total income of the Income tab leaves this expense out. PBT after it is the figure the MIS reports.',
+      'Spreading is a view for discussion only. It does not change the MIS, the Enter tab or any figure published by Accounts.'
+    ];
+    notes.forEach(function (x) { rp.appendChild(h('p', 'note', x)); });
+    v.appendChild(rc);
+  }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
     var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
-    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement'], ['defr', 'Deferred expenditure']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
     vc.appendChild(vp); v.appendChild(vc);
     if (state.dv === 'items') { renderItems(v); return; }
     if (state.dv === 'growth') { renderGrowth(v); return; }
     if (state.dv === 'fc') { renderFC(v); return; }
+    if (state.dv === 'defr') { renderDeferred(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
@@ -858,7 +930,7 @@
     var now = costNow();
     var sc = h('section', 'card'), sp = h('div', 'pad'); sp.style.paddingTop = '14px'; sp.style.display = 'grid'; sp.style.gap = '.5rem';
     sp.appendChild(h('div', 'sub', 'Related views in the Data tab'));
-    [['fc', 'Fixed cost (FC %) statement', window.MIS_FC]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
+    [['fc', 'Fixed cost (FC %) statement', window.MIS_FC], ['defr', 'Deferred expenditure', true]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
     if (sp.children.length > 1) { sc.appendChild(sp); v.appendChild(sc); }
     var fc = h('section', 'card'); var fp = h('div', 'pad'); fp.style.paddingTop = '14px';
     var opts = [['all', 'All check points']].concat(COST.rows.map(function (r, i) { return [r.k, (i + 1) + '. ' + r.label]; }));
