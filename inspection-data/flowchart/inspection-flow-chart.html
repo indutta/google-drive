@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Datre – Casting Inspection Flow Chart</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#16202e;--mut:#5d6b7c;--line:#cfd6df}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f5;font:15px/1.4 "DejaVu Sans",Arial,Helvetica,sans-serif;color:var(--ink)}
+.page{width:1320px;margin:0 auto;padding:28px 30px 34px;background:#fff}
+h1{margin:0;font-size:30px;letter-spacing:.2px}
+.sub{color:var(--mut);margin:4px 0 14px;font-size:16px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f7f9fc;margin-bottom:18px;font-size:13px}
+.legend b{margin-right:4px}
+.tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.t-inc{background:#2b6cb0}.t-lab{background:#7a3db8}.t-dim{background:#0f8b8d}.t-vis{background:#6b7280}.t-proc{background:#d9730d}.t-ndt{background:#c53030}.t-mech{background:#2f855a}.t-rec{background:#475569}
+.arrow{text-align:center;color:#64748b;font-size:26px;line-height:26px;margin:4px 0}
+.stage{display:grid;grid-template-columns:210px 1fr 270px;border:2px solid var(--c);border-radius:12px;overflow:hidden;background:#fff}
+.sh{background:var(--c);color:#fff;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.sh .no{font-size:13px;font-weight:700;opacity:.9;letter-spacing:.6px}
+.sh .nm{font-size:19px;font-weight:800;line-height:1.2}
+.sh .dp{font-size:12.5px;opacity:.95}
+.sh .types{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px}
+.sh .types .tag{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);font-size:11px;white-space:normal}
+.items{padding:6px 10px}
+.it{display:grid;grid-template-columns:128px 1fr;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);align-items:start}
+.it:last-child{border-bottom:0}
+.it .p{font-weight:700;font-size:14px}
+.it .m{font-size:12.5px;color:var(--mut)}
+.it .a{font-size:13px;color:#8a1f1f}.it .a b{color:#7a1717}
+.it .f{font-size:12.5px;color:#1c6b3a}
+.nok{background:#fff3f2;border-left:2px dashed #d97a73;padding:10px 12px;font-size:13px}
+.nok h6{margin:0 0 4px;font-size:12px;letter-spacing:.5px;color:#a02828;text-transform:uppercase}
+.nok ul{margin:0;padding-left:16px}
+.gate{margin:8px 0 2px;display:flex;align-items:center;justify-content:center;gap:14px}
+.dia{width:210px;padding:12px 10px;text-align:center;background:#fff6d6;border:2px solid #d4a72c;border-radius:12px;font-weight:800;font-size:14px;position:relative}
+.dia small{display:block;font-weight:500;font-size:11.5px;color:#7a5b00;margin-top:2px}
+.gno{color:#a02828;font-weight:700;font-size:13px;max-width:700px}
+.end{margin-top:10px;text-align:center;padding:14px;border:2px solid #1c6b3a;background:#e5f5ec;border-radius:14px;font-size:18px;font-weight:800;color:#14532d}
+.end small{display:block;font-weight:500;font-size:13px;margin-top:3px}
+.foot{margin-top:18px;font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px}
+@media print{body{background:#fff}.page{width:auto}}
+</style></head><body><div class="page">
+<h1>DATRE CORPORATION LIMITED</h1>
+<div class="sub">Casting inspection flow – from raw material testing to finished product, with the types of inspection at each stage</div>
+<div class="legend" id="legend"></div>
+<div id="chart"></div>
+<div class="foot" id="foot"></div>
+</div>
+<script>
+const T={inc:['Incoming / document check','t-inc','Document check'],lab:['Laboratory test','t-lab','Lab test'],dim:['Dimensional','t-dim','Dimensional'],vis:['Visual','t-vis','Visual'],proc:['Process parameter / calibration','t-proc','Process / calib.'],ndt:['NDT','t-ndt','NDT'],mech:['Mechanical / hardness','t-mech','Mechanical'],rec:['Records / traceability','t-rec','Records']};
+const S=[
+{no:'RAW MATERIAL',nm:'Incoming raw material inspection',dp:'Incoming QC · Stores · Lab',c:'#2b6cb0',items:[
+ ['inc','Documents','Supplier TC / COA vs PO and grade','Matches PO / grade; MRN issued'],
+ ['vis','Condition & packing','Visual: oil, grease, moisture, closed containers, size / form, labelling, tramp or non-ferrous','Free from contamination; packing & labelling OK'],
+ ['lab','Chemical analysis','Spectrometer / lab analysis of scrap, pig iron, ferro-alloys (C Si Mn P S Cr Mo Ni Cu Ti Al)','Within material spec (own lab result overrides TC)'],
+ ['lab','Moulding materials','New sand (P1), resin, catalyst, coating / paint – per Quality Assurance Plan for critical incoming materials','As per QAP (Doc DCL/QAP/ICI)'],
+ ['rec','Quantity & traceability','Weighing vs challan; supplier, PO, lot','MRN on every lot; consumption traced to the heat']],
+ gate:['Material accepted?','Lot accepted – goes to stores'],no_:['Reject lot / return to supplier','Hold for re-test','Accept under deviation (customer informed)']},
+{no:'STAGE 1',nm:'Pattern & core box making',dp:'Pattern shop',c:'#4a5568',items:[
+ ['dim','Pattern layout','Contraction scale, angle protector, calipers','As per drawing'],
+ ['vis','Templates','Pattern layout','Absolutely matched with layout'],
+ ['dim','Pattern & core box','Dimension – contraction scale, caliper','As per drawing'],
+ ['vis','Surface finish & coating','Visual check','Internal standard'],
+ ['dim','Match plate fitting & methoding','Scale, tape, vernier, calipers','Method drawing']],
+ no_:['Layout rectification','Rectification or remaking']},
+{no:'STAGE 2',nm:'Sand preparation, calibration & mix testing',dp:'Moulding & sand lab',c:'#b7791f',items:[
+ ['lab','New sand (P1)','As per QAP for critical incoming materials','Per QAP'],
+ ['lab','Reclaimed (P2) & mixed (P3) sand','Fines, moisture – start of every shift; LOI – weekly; sieve shaker, muffle furnace, balance','Fines ≤ 5 %, moisture ≤ 1 %, LOI ≤ 3.5 (P2) / ≤ 3 (P3)','Start of shift / weekly'],
+ ['proc','Resin & catalyst calibration','Measuring cylinders – daily','Resin 1.8–2 % of sand wt; catalyst 18–21 % of resin wt'],
+ ['proc','Sand gate calibration','Weight in 15 sec – once in 3 months','P1 / P2 60–70 kg; P3 20–25 kg; P3 reclaim 50–55 kg'],
+ ['lab','Sand mix tests (P1, P2, P3)','Universal strength machine, gas determinator, impact penetration – every shift','Compressive ≥ 6, transverse ≥ 3 kg/cm²; gas ≤ 10 cc/gm; penetration ≤ 2.5 / 2.6 / 2.7 mm']],
+ no_:['Adjust resin and catalyst %','Increase new sand addition / dispose sand','Re-adjust; adjust sand gate opening']},
+{no:'STAGE 3',nm:'Mould & core preparation',dp:'Moulding',c:'#b7791f',items:[
+ ['lab','Mould coating viscosity','Baumé meter – every batch','55–65 Baumé'],
+ ['vis','Coating coverage','Visual','Surface covered, smooth, no peel-off after heat'],
+ ['proc','Mould & core hardness','Scratch hardness tester – 10 % min (every mould per knuckle chart)','Hardness 50 min'],
+ ['vis','Setting & closing','Visual – clean, no damage, no loose sand, vents clear, closing pin fitted','Good mould / core only'],
+ ['dim','Mould & core dimensions','Gauges – first-off + every 10th mould; 100 % critical','Within drawing tolerance']],
+ gate:['Moulding OK?','Proceed to melting & pouring'],no_:['Re-mix coating / repaint','Repair or destroy the mould','Re-close after repair']},
+{no:'STAGE 4',nm:'Melting & pouring',dp:'Melting & pouring',c:'#c05621',items:[
+ ['rec','Charge check','Grade & weight vs charge chart – every heat','No wet or oily scrap'],
+ ['lab','Melting process','Online spectrometer – each bath','As per drawing / standard specification'],
+ ['lab','Final chemical composition','Online spectrometer – each heat (re-sample after correction)','As per specification'],
+ ['proc','Tapping temperature','Immersion pyrometer – before tapping','Per method plan DCL/MTD/01'],
+ ['proc','Pouring temperature','Immersion pyrometer – first mould of each heat','Per method plan DCL/MTD/01'],
+ ['rec','Heat code & shake-out time','Heat code on every mould; shake-out time recorded','Not before minimum time']],
+ gate:['Chemistry in spec?','Pour castings'],no_:['Add ferro alloys / pig the melt, re-sample','Wait (temp high) / back to furnace (low)','Reject all castings poured']},
+{no:'STAGE 5',nm:'Shot blasting & fettling',dp:'Fettling',c:'#2c7a7b',items:[
+ ['vis','Shot blasting','Visual – surface finish & casting defects','As per material specification'],
+ ['dim','Fettling','Scale, tape, vernier, gauge – critical dimensions','As per drawing'],
+ ['ndt','D.P. test','DP test kit','No surface crack']],
+ no_:['Re-shot blasting','Salvaging','Reject']},
+{no:'STAGE 6',nm:'Heat treatment',dp:'Heat treatment',c:'#9c4221',items:[
+ ['rec','Furnace load check','Heat code, quantity, load chart; thermocouple & calibration valid','Matches load chart'],
+ ['proc','Heat cycle','Thermocouple, indicator, recorder – normalising / quenching / tempering: temperature, ramp, soak, quench details','Per method plan DCL/MTD/01'],
+ ['mech','Hardness after each treatment','Brinell – 1 test piece per heat per load (min)','Per grade / customer spec']],
+ gate:['Hardness in spec?','Go to mechanical testing'],no_:['Re-heat treat (max 2 times) and retest','Reject']},
+{no:'STAGE 7',nm:'Mechanical & metallurgical testing',dp:'Mechanical test lab',c:'#2f855a',items:[
+ ['mech','Tensile test','UTS, YS, E %, RA % – one sample per heat','ASTM A370'],
+ ['mech','Impact test','Charpy V-notch Type A – per customer QAP','ASTM A370'],
+ ['lab','Microstructure','Microscope – test lug, one sample per heat','As per IS / customer specification'],
+ ['mech','Hardness','Hardness tester – 10 % per heat / customer requirement','As per drawing / standard']],
+ gate:['Tests pass?','Proceed'],no_:['Retest with 2 more bars','Reject & return to re-heat treatment']},
+{no:'STAGE 8',nm:'Non-destructive testing (as per PO / QAP)',dp:'NDT',c:'#c53030',items:[
+ ['ndt','D.P. test','DP kit – surface defects','As per IS or PO / QAP'],
+ ['ndt','Ultrasonic testing','UT machine – internal flaws','As per IS or PO / QAP'],
+ ['ndt','Radiography','Radiography camera – internal flaws','ASTM E466 Level II or PO / QAP'],
+ ['ndt','Magnetic particle test','MPI tester – sub-surface cracks, 100 % where applicable','To be confirmed']],
+ no_:['Salvaging / reject','Rejected & remelted']},
+{no:'STAGE 9',nm:'Machining (if applicable)',dp:'Machining',c:'#553c9a',items:[
+ ['dim','After machining','Scale, vernier, micrometer – machined dimensions','To be confirmed']],
+ no_:['Re-machine','Reject']},
+{no:'STAGE 10',nm:'Final inspection & packing',dp:'Quality assurance',c:'#1a365d',items:[
+ ['vis','Final visual','Visual inspection','As per drawing'],
+ ['dim','Final dimensions','Inspection gauge, measuring instruments','As per drawing & specification'],
+ ['rec','Packing','1 pc in each bag / wooden box, heat-wise','As per specification / PO']],
+ gate:['All OK?','ACCEPTED'],no_:['Reject & return for melting','Repack']}
+];
+document.getElementById('legend').innerHTML='<b>Types of inspection:</b>'+Object.values(T).map(t=>`<span class="tag ${t[1]}">${t[0]}</span>`).join('');
+const out=[];
+S.forEach((s,i)=>{
+ const types=[...new Set(s.items.map(x=>x[0]))];
+ out.push(`<div class="stage" style="--c:${s.c}"><div class="sh"><div class="no">${s.no}</div><div class="nm">${s.nm}</div><div class="dp">${s.dp}</div><div class="types">${types.map(t=>`<span class="tag">${T[t][0]}</span>`).join('')}</div></div>
+ <div class="items">${s.items.map(x=>`<div class="it"><span><span class="tag ${T[x[0]][1]}">${T[x[0]][2]}</span></span><div><div class="p">${x[1]}</div><div class="m">${x[2]}</div><div class="a">Accept: <b>${x[3]}</b></div></div></div>`).join('')}</div>
+ <div class="nok"><h6>If not OK</h6><ul>${(s.no_||[]).map(n=>`<li>${n}</li>`).join('')}</ul></div></div>`);
+ if(s.gate) out.push(`<div class="gate"><div class="dia">◆ ${s.gate[0]}<small>Yes ▼ ${s.gate[1]}</small></div><div class="gno">No ▶ ${(s.no_||[]).slice(0,2).join(' · ')}</div></div>`);
+ if(i<S.length-1) out.push('<div class="arrow">▼</div>');
+});
+out.push('<div class="arrow">▼</div><div class="end">✔ ACCEPTED – stamp, record, release for despatch<small>Inspection report and test certificate issued · every result and NCR recorded against the heat no. in the Inspection Data app</small></div>');
+document.getElementById('chart').innerHTML=out.join('');
+document.getElementById('foot').innerHTML='Source: Datre Inspection Plan (INS_Inspection_Flow) and the knuckle (Sona) inspection flow chart. “To be confirmed” items are open in the plan. Raw material checks follow the incoming-material register (documents, condition, chemical analysis, MRN); detailed incoming limits for sand, resin, catalyst and coating are per the Quality Assurance Plan for critical incoming materials.';
+</script></body></html>
