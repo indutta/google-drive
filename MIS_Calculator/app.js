@@ -780,15 +780,55 @@
     v.appendChild(rc);
   }
 
+  /* ---------- maintenance spends: repairs and maintenance, month by month, this year and last ---------- */
+  function renderMaint(v) {
+    var fy = state.fy, py = (function () { var a = +fy.slice(0, 4) - 1; return a + '-' + String(a + 1).slice(2); })(), MT = window.MIS_MAINT || {};
+    var cur = [], prv = [], cs = [], ps = [];
+    for (var m = 1; m <= 12; m++) {
+      var d = (state.data[fy] || {})[m], has = d && hasData(d); var L = has ? calc(m, fy) : null;
+      cur.push(has ? L.rep : null); cs.push(has ? L.net : null);
+      var pr = MT[py] && MT[py][m] !== undefined ? MT[py][m] : null; prv.push(pr);
+      var pn = null; try { pn = mval(py, 'net_sales', 'm' + m); } catch (e) { pn = null; } ps.push(pn === undefined ? null : pn);
+    }
+    var n = 0, tc = 0, tp = 0, sc = 0, sp = 0;
+    for (var i = 0; i < 12; i++) if (cur[i] !== null && prv[i] !== null) { n++; tc += cur[i]; tp += prv[i]; sc += cs[i] || 0; sp += ps[i] || 0; }
+    var allC = cur.reduce(function (a, b) { return a + (b || 0); }, 0), allP = prv.reduce(function (a, b) { return a + (b || 0); }, 0);
+    var k = h('div', 'kpis');
+    function kp(l, val, note, wide) { var c = h('div', 'kpi' + (wide ? ' wide' : '')); c.appendChild(h('div', 'l', l)); c.appendChild(h('div', 'v', val)); if (note) c.appendChild(h('div', 'n', note)); k.appendChild(c); }
+    kp('Repairs and maintenance, ' + fy, fmt(allC), 'months entered so far', false);
+    kp('Same months, ' + py, n ? fmt(tp) : 'n/a', n ? n + ' months compared' : '', false);
+    kp('Change like for like', n && tp ? ((tc / tp - 1) * 100 > 0 ? '+' : '') + ((tc / tp - 1) * 100).toFixed(1) + '%' : 'n/a', n ? fmt(tc) + ' against ' + fmt(tp) : '', false);
+    kp('% of net sales', sc ? (tc / sc * 100).toFixed(2) + '% (' + py + ': ' + (sp ? (tp / sp * 100).toFixed(2) + '%' : 'n/a') + ')' : 'n/a', 'same months', false);
+    v.appendChild(k);
+
+    var c1 = card2('Month by month', 'Rs. lakh, material consumed on repairs and maintenance'); var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr');
+    ['Month', py, fy, 'Change', 'Cumul. ' + fy.slice(2), '% of sales'].forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody'), cum = 0;
+    for (var j = 0; j < 12; j++) {
+      var row = h('tr'); row.appendChild(h('td', '', SHORT[j]));
+      row.appendChild(h('td', '', prv[j] === null ? 'n/a' : fmt(prv[j]))); row.appendChild(h('td', '', cur[j] === null ? '-' : fmt(cur[j])));
+      var ch = cur[j] !== null && prv[j] ? (cur[j] / prv[j] - 1) * 100 : null; row.appendChild(h('td', ch !== null && ch > 0 ? 'neg' : '', ch === null ? '-' : (ch > 0 ? '+' : '') + ch.toFixed(0) + '%'));
+      if (cur[j] !== null) cum += cur[j]; row.appendChild(h('td', '', cur[j] === null ? '-' : fmt(cum)));
+      row.appendChild(h('td', '', cur[j] !== null && cs[j] ? (cur[j] / cs[j] * 100).toFixed(2) + '%' : '-')); tb.appendChild(row);
+    }
+    var tot = h('tr', 'tot'); tot.appendChild(h('td', '', 'Total')); tot.appendChild(h('td', '', fmt(allP))); tot.appendChild(h('td', '', fmt(allC))); tot.appendChild(h('td', '', n && tp ? ((tc / tp - 1) * 100 > 0 ? '+' : '') + ((tc / tp - 1) * 100).toFixed(0) + '%' : '-')); tot.appendChild(h('td', '', fmt(allC))); tot.appendChild(h('td', '', '')); tb.appendChild(tot);
+    t.appendChild(tb); tw.appendChild(t); c1._p.appendChild(tw);
+    c1._p.appendChild(h('p', 'note', 'Red change means spending went up. The ' + py + ' total covers only the months published. ' + (MT.note || '')));
+    v.appendChild(c1);
+
+    var c2 = card2('Maintenance spends by month', 'Rs. lakh, ' + py + ' and ' + fy); var hb = h('div', 'chart'), bx = readoutBox(); c2._p.appendChild(hb); c2._p.appendChild(bx); v.appendChild(c2);
+    gbars(hb, bx, SHORT.slice(), [{ n: py, c: 'var(--mute)', v: prv }, { n: fy, c: 'var(--c1)', v: cur }]);
+  }
+
   function renderData() {
     var v = $('#v-data'); v.replaceChildren();
     var vc = h('section', 'card'), vp = h('div', 'pad'); vp.style.paddingTop = '14px';
-    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement'], ['defr', 'Deferred expenditure']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
+    vp.appendChild(sel2('d-view', 'View', [['out', 'Key outputs and cost sheet'], ['items', 'Customer items by year'], ['growth', 'Growth: nominal and real'], ['fc', 'Fixed cost (FC %) statement'], ['defr', 'Deferred expenditure'], ['maint', 'Maintenance spends']], state.dv, function (x) { state.dv = x; itemsMore = false; }));
     vc.appendChild(vp); v.appendChild(vc);
     if (state.dv === 'items') { renderItems(v); return; }
     if (state.dv === 'growth') { renderGrowth(v); return; }
     if (state.dv === 'fc') { renderFC(v); return; }
     if (state.dv === 'defr') { renderDeferred(v); return; }
+    if (state.dv === 'maint') { renderMaint(v); return; }
     var fys = fyList();
     if (!fys.length) { v.appendChild(h('div', 'card empty', 'No figures yet. Enter a month on the first tab.')); return; }
     if (state.dy !== 'all' && fys.indexOf(state.dy) < 0) state.dy = 'all';
@@ -930,7 +970,7 @@
     var now = costNow();
     var sc = h('section', 'card'), sp = h('div', 'pad'); sp.style.paddingTop = '14px'; sp.style.display = 'grid'; sp.style.gap = '.5rem';
     sp.appendChild(h('div', 'sub', 'Related views in the Data tab'));
-    [['fc', 'Fixed cost (FC %) statement', window.MIS_FC], ['defr', 'Deferred expenditure', true]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
+    [['fc', 'Fixed cost (FC %) statement', window.MIS_FC], ['defr', 'Deferred expenditure', true], ['maint', 'Maintenance spends', window.MIS_MAINT]].forEach(function (q) { if (!q[2]) return; var bt = h('button', 'btn alt', q[1]); bt.type = 'button'; bt.addEventListener('click', function () { state.dv = q[0]; state.tab = 'data'; save(); render(); window.scrollTo(0, 0); }); sp.appendChild(bt); });
     if (sp.children.length > 1) { sc.appendChild(sp); v.appendChild(sc); }
     var fc = h('section', 'card'); var fp = h('div', 'pad'); fp.style.paddingTop = '14px';
     var opts = [['all', 'All check points']].concat(COST.rows.map(function (r, i) { return [r.k, (i + 1) + '. ' + r.label]; }));
