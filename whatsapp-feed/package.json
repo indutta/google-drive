@@ -1,0 +1,17 @@
+{
+  "name": "plant-pulse-whatsapp-feed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only WhatsApp group reader and JSON feed for the Plant Pulse CEO app",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.0",
+    "pino": "^9.0.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
