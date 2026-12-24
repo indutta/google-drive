@@ -24,5 +24,4 @@ the report carries. A seventh tile, Despatch, was added because it is the larges
 
 To refresh: replace `data.json` with the next daily report's figures (same shape), or serve the same JSON from a URL and
 paste it in the app under Settings. Statuses (`good|warning|serious|critical|nodata`) are set in the file; the thresholds
-used so far are: critical = stock below 50 % of safety stock (the report's own red rule), serious = despatch pace under
-half of target, warning = rejection above the monthly level.
+used so far are: critical = a bulk material (scrap, ferro alloys) below 50 % of safety stock; serious = a small item out of stock, or despatch pace under half of target; warning = month-end pace under target, rejection above the monthly level, or a stock item within 125 % of safety stock. These are my own rules, not the company's, and are easy to change.
