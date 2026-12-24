@@ -49,7 +49,7 @@
   var ALLKEYS = []; SECTIONS.forEach(function (s) { s.fields.forEach(function (f) { ALLKEYS.push(f.k); }); });
 
   /* ---------- state ---------- */
-  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot', cxy: '', cxc: 'all', dfb: 'booked', dfn: 12 };
+  var state = { fy: '2026-27', month: 1, tab: 'in', theme: '', data: {}, ytd: false, dy: 'all', dp: 'fy', dm: 'net_sales', dc: '', cs: 'all', dv: 'out', ic: '', ii: '', im: 'k', ip: 'ytd', cb: 'ytd', iy: '', yb: 'm', gi: {}, gy: '2025-26', gk: 'all', iny: '', inm: '', inb: 'mom', fcy: '', fcl: 'tot', cxy: '', cxc: 'all', dfb: 'booked', dfn: 12, mxg: '' };
   var COST = window.MIS_COST || null;
   var HIST = window.MIS_HIST || { years: {}, contrib: [] };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in state) if (sv[k] !== undefined) state[k] = sv[k]; } catch (e) {}
@@ -817,6 +817,35 @@
 
     var c2 = card2('Maintenance spends by month', 'Rs. lakh, ' + py + ' and ' + fy); var hb = h('div', 'chart'), bx = readoutBox(); c2._p.appendChild(hb); c2._p.appendChild(bx); v.appendChild(c2);
     gbars(hb, bx, SHORT.slice(), [{ n: py, c: 'var(--mute)', v: prv }, { n: fy, c: 'var(--c1)', v: cur }]);
+    if (MT.exp) renderMaintExp(v, MT.exp);
+  }
+
+  /* factory related expenses (the detail behind other manufacturing overhead), by group and by line */
+  function renderMaintExp(v, E) {
+    var nm = E.months.length, grp = E.groups, sumOf = function (arr, i) { return arr.reduce(function (a, l) { return a + l.v[i]; }, 0); };
+    var c1 = card2('Factory related expenses by group', 'Rs. lakh, April to ' + E.months[nm - 1] + '. This is the detail behind other manufacturing overhead.'); var tw = h('div', 'tw'), t = h('table'), th = h('thead'), tr = h('tr');
+    ['Group'].concat(E.months).concat(['Total']).forEach(function (x) { tr.appendChild(h('th', '', x)); }); th.appendChild(tr); t.appendChild(th); var tb = h('tbody');
+    grp.forEach(function (g) {
+      var ls = E.lines.filter(function (l) { return l.g === g; }), row = h('tr', g === state.mxg ? 'tot' : ''), tot = 0; row.appendChild(h('td', '', g));
+      for (var i = 0; i < nm; i++) { var x = sumOf(ls, i); tot += x; row.appendChild(h('td', x < -0.005 ? 'neg' : '', Math.abs(x) < 0.005 ? '-' : fmt(x))); }
+      row.appendChild(h('td', '', fmt(tot))); row.style.cursor = 'pointer'; row.addEventListener('click', function () { state.mxg = g; save(); renderData(); }); tb.appendChild(row);
+    });
+    var rt = h('tr', 'tot'), all = 0; rt.appendChild(h('td', '', 'Total, as listed')); for (var i = 0; i < nm; i++) { var x = sumOf(E.lines, i); all += x; rt.appendChild(h('td', '', fmt(x))); } rt.appendChild(h('td', '', fmt(all))); tb.appendChild(rt);
+    var rm = h('tr'), am = 0; rm.appendChild(h('td', '', 'Monthly MIS line')); for (var j = 0; j < nm; j++) { am += E.mis[j]; rm.appendChild(h('td', '', fmt(E.mis[j]))); } rm.appendChild(h('td', '', fmt(am))); tb.appendChild(rm);
+    var rd = h('tr'), ad = 0; rd.appendChild(h('td', '', 'Difference')); for (var k = 0; k < nm; k++) { var d = sumOf(E.lines, k) - E.mis[k]; ad += d; rd.appendChild(h('td', Math.abs(d) > 0.015 ? 'neg' : '', Math.abs(d) < 0.015 ? '-' : fmt(d))); } rd.appendChild(h('td', Math.abs(ad) > 0.05 ? 'neg' : '', fmt(ad))); tb.appendChild(rd);
+    t.appendChild(tb); tw.appendChild(t); c1._p.appendChild(tw);
+    var gaps = E.months.filter(function (m, q) { return Math.abs(sumOf(E.lines, q) - E.mis[q]) > 0.015; });
+    c1._p.appendChild(h('p', 'note', gaps.length ? 'The expense list and the monthly MIS differ in ' + gaps.join(', ') + ' (red). Ask Accounts what was left out of the MIS that month. Tap a group to see its lines below.' : 'The list agrees with the monthly MIS in every month. Tap a group to see its lines below.'));
+    v.appendChild(c1);
+
+    if (grp.indexOf(state.mxg) < 0) state.mxg = grp[0];
+    var c2 = card2('Lines in one group', 'Rs. lakh, month by month'); var cp = c2._p; cp.style.display = 'grid'; cp.style.gap = '.6rem';
+    cp.appendChild(sel2('mx-g', 'Group', grp.map(function (g) { return [g, g]; }), state.mxg, function (x) { state.mxg = x; }));
+    var ls = E.lines.filter(function (l) { return l.g === state.mxg; }).slice().sort(function (a, b) { return b.v.reduce(function (p, q) { return p + q; }, 0) - a.v.reduce(function (p, q) { return p + q; }, 0); });
+    var tw2 = h('div', 'tw'), t2 = h('table'), th2 = h('thead'), tr2 = h('tr'); ['Line'].concat(E.months).concat(['Total']).forEach(function (x) { tr2.appendChild(h('th', '', x)); }); th2.appendChild(tr2); t2.appendChild(th2); var tb2 = h('tbody');
+    ls.forEach(function (l) { var r = h('tr'); r.appendChild(h('td', '', l.n)); var tt = 0; l.v.forEach(function (x) { tt += x; r.appendChild(h('td', x < -0.005 ? 'neg' : '', Math.abs(x) < 0.005 ? '-' : fmt(x))); }); r.appendChild(h('td', '', fmt(tt))); tb2.appendChild(r); });
+    var r2 = h('tr', 'tot'); r2.appendChild(h('td', '', 'Group total')); var gt = 0; for (var q = 0; q < nm; q++) { var x2 = sumOf(ls, q); gt += x2; r2.appendChild(h('td', '', fmt(x2))); } r2.appendChild(h('td', '', fmt(gt))); tb2.appendChild(r2);
+    t2.appendChild(tb2); tw2.appendChild(t2); cp.appendChild(tw2); v.appendChild(c2);
   }
 
   function renderData() {
